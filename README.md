@@ -50,7 +50,7 @@ Başlamadan önce aşağıdaki 4 şeyin hazır olduğundan emin olun:
    - İşlem boyunca modemin fişini çekmeyin ve bilgisayarı kapatmayın.
 2. **Aracın Kendisi (`v2.1`)**
    - **En Kolay Yol (Hazır `.exe` — Python gerekmez):** [Releases](https://github.com/Leekin2/AX9000-China-Dev/releases) sayfasından `AX9000_Cin_Dev_Gecis_Araci.exe` (ve doğrulama için `SHA256SUMS.txt`) dosyasını indirin.
-   - **Alternatif (Python ile kaynak koddan):** Aşağıdaki "Adım 3 — Seçenek B" bölümüne bakın.
+   - **Alternatif (Python ile kaynak koddan):** Aşağıdaki "Adım 2 — Seçenek B" bölümüne bakın.
 3. **Resmi Xiaomi AX9000 Çin Geliştirici `1.0.140` Yazılım Dosyası** *(ikisi de kabul edilir, yalnızca BİRİ yeterlidir)*
    - **`miwifi_ra70_all_develop_1.0.140.bin`** *(Xiaomi'nin orijinal `.bin` dosyası — araç içindeki `root.ubi` bölümünü otomatik ayıklayıp doğrular)*, **VEYA**
    - **`root_1.0.140.ubi`** *(Doğrudan UBI bölümü)*
