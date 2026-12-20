@@ -1,0 +1,160 @@
+========================================================================
+  XIAOMI AX9000 (RA70) GLOBAL -> CHINA DEVELOPER (1.0.140) TOOL v2.1
+                 ZERO-TO-HERO STEP-BY-STEP USER GUIDE (EN)
+========================================================================
+
+This guide is written for complete beginners. Even if you have never
+used SSH or a command line before, you can take a brand-new stock Global
+Xiaomi AX9000 (Model: RA70) out of the box and safely upgrade it to
+China Developer (1.0.140 Dev) with Pure CN + Xiaomi Home + Docker
+protection without guesswork.
+
+========================================================================
+1. CHECKLIST — 4 THINGS TO PREPARE BEFORE STARTING
+========================================================================
+1) A Windows 10/11 PC + 1 Ethernet (LAN) cable
+   - Always use an Ethernet cable (NOT Wi-Fi) so the link never drops.
+   - Temporarily turn OFF any VPN / WARP / Tailscale on your PC.
+   - NEVER unplug router power during flashing or reboots.
+
+2) This Tool (v2.1):
+   - EASIEST (No Python required): Download "AX9000_Cin_Dev_Gecis_Araci.exe"
+     (and SHA256SUMS.txt) from GitHub Releases.
+   - ALTERNATIVE (Run from Python source):
+       pip install -r requirements.txt
+       python ax9000_flash_tool.py
+     (Note: AX9000 Dropbear v2017.75 only supports ssh-rsa, so
+     requirements.txt intentionally pins paramiko>=3.4.0,<4.0.0.)
+
+3) Official Xiaomi AX9000 China Developer 1.0.140 Firmware (ONE ONLY):
+   - miwifi_ra70_all_develop_1.0.140.bin
+     (Official Xiaomi HDR1 .bin — the tool auto-extracts & verifies root.ubi)
+   OR
+   - root_1.0.140.ubi
+     * Expected Size  : 44,040,192 bytes
+     * Expected SHA256: 3fcb6f0c45c5a9fae4fc5ce3f9562a4d608c7b83d6d4ce05bbcfb9009d5ef81c
+     * Expected MD5   : dabb7639c015e4e93457e9e193315a27
+
+   IMPORTANT: Because firmware is copyrighted by Xiaomi, it is NOT
+   bundled inside the repo or .exe. Put the .bin or .ubi file in the
+   EXACT SAME folder as the .exe (or .py):
+
+     C:\AX9000\
+      |-- AX9000_Cin_Dev_Gecis_Araci.exe
+      |-- miwifi_ra70_all_develop_1.0.140.bin   (OR root_1.0.140.ubi)
+
+4) One-Time Stock Global SSH Unlocker (only needed once on stock Global):
+   - Open-source xmir-patcher:
+     https://github.com/openwrt-xiaomi/xmir-patcher
+
+========================================================================
+2. BRAND-NEW STOCK GLOBAL AX9000 — STEP-BY-STEP SETUP
+========================================================================
+
+--- STEP 0: INITIAL SETUP (http://192.168.31.1) ---
+1. Plug AX9000 into power and wait ~1 minute to boot.
+2. Plug Ethernet cable from PC into AX9000 LAN port (1/2/3/4 — NOT the
+   2.5G WAN port!).
+3. Open Chrome/Edge, visit http://192.168.31.1, and finish the quick
+   initial setup. Write down the Web Admin Password you create!
+   (If your router is already set up, skip straight to Step 1.)
+
+--- STEP 1: UNLOCK AUTHORIZED SSH ONCE ON STOCK GLOBAL ROM ---
+Stock Global AX9000 locks SSH (Port 22) at the factory. For security &
+transparency, this tool contains NO exploit code. Use xmir-patcher once:
+1. If Python is not installed yet, install Python 3.11-3.13 from
+   python.org and CHECK "Add python.exe to PATH".
+2. Open https://github.com/openwrt-xiaomi/xmir-patcher -> Code ->
+   Download ZIP and extract to e.g. C:\xmir-patcher.
+3. Double-click run.bat.
+4. Choose [2] Connect to device (install exploit), enter the Web Admin
+   Password from Step 0, and press Enter.
+5. Note the root SSH password printed on screen (usually "root" on
+   AX9000), then close xmir-patcher.
+
+--- STEP 2: LAUNCH THE v2.1 TOOL ---
+1. Double-click C:\AX9000\AX9000_Cin_Dev_Gecis_Araci.exe (no Admin
+   rights needed).
+2. If Windows SmartScreen pops up (normal for unsigned open-source EXE),
+   click "More info" -> "Run anyway". You can verify the EXE hash
+   against SHA256SUMS.txt using PowerShell Get-FileHash.
+3. TIP: When entering passwords in the console, characters are hidden
+   (not even * appears). That is normal — just type and press Enter!
+
+--- STEP 3: MENU [1] — FLASH CHINA DEVELOPER 1.0.140 ---
+1. Type 1 and press Enter.
+2. Press Enter for default IP (192.168.31.1), then type the root SSH
+   password from Step 1 (usually root) and press Enter.
+3. Type Y (or E) and press Enter to confirm.
+4. If Windows Defender Firewall asks to allow Private Network access,
+   click ALLOW (the tool serves the 44 MB file locally on LAN port 8998).
+5. The tool automatically:
+   - Verifies exact RA70 hardware;
+   - Downloads NVRAM/BData text backups + SHA-256-verified raw bdata
+     binary (.bin) to Yedekler\ on your PC (keep this folder safe!);
+   - Flashes ONLY the idle rootfs slot and verifies kernel + ubi_rootfs
+     via hardware read-back (ubiattach + ubinfo -a /dev/ubi2);
+   - Builds a spotless 1.0.140 /data/etc (prevents Global dnsmasq crash
+     loops, archives old Global config to /data/etc_bak, patches
+     Dropbear's release gate, and preserves your root SSH password);
+   - Reboots into 1.0.140 with Telnet OFF and encrypted SSH ON.
+6. Wait 1-3 minutes until the front LED turns steady blue.
+7. IMPORTANT — COMPLETE FIRST-TIME WEB SETUP:
+   - Open http://192.168.31.1 in Chrome/Edge.
+   - Right-click anywhere -> "Translate to English".
+   - Set your Wi-Fi name and new Web Admin Password (~30 seconds).
+
+--- STEP 4: MENU [2] — STRONG ROOT SSH PASSWORD & DISABLE TELNET ---
+1. Choose [2], press Enter for IP, enter your old root password.
+2. Set a strong new root SSH password (min 8 chars, entered twice) and
+   WRITE IT DOWN!
+3. Legacy 1-min cron (if any) is removed, boot-only /etc/rc.local SSH
+   persistence is installed, and Telnet (Port 23) is disabled forever.
+* Use this NEW strong root SSH password for steps [3], [4], and [5]!
+
+--- STEP 5: MENU [3] — PURE CN + XIAOMI HOME & HARDWARE BDATA (EU->CN) ---
+1. Choose [3], press Enter for IP, enter your NEW root SSH password.
+2. EU/RU cloud configs are switched to api.miwifi.com, stuck Xiaomi Home
+   bind lock is reset, and all 4 radios are set to CN + max power.
+3. Raw bdata is backed up & SHA-256 verified to your PC first.
+4. Confirm with Y (or E) to flash permanent hardware CountryCode=CN.
+   The router reboots twice automatically (~2 minutes — do not unplug!).
+5. XIAOMI HOME (MI HOME) PAIRING:
+   - Set app Region to "Chinese Mainland".
+   - Temporarily disable VPN / Tailscale / Private DNS on your phone.
+   - WARNING: NEVER accept "Firmware update available" in Xiaomi Home!
+
+--- STEP 6: MENU [4] — DOCKER WIPE GUARD, USB 3.0 TURBO & WAN SHIELD ---
+1. Choose [4], press Enter for IP, enter your NEW root SSH password.
+2. Patches exact mi_docker root wipe lines (.bak_orig backup kept),
+   persists USB 3.0 SSD stability + 4 MB TCP Turbo (/etc/rc.local),
+   permanently binds IPv4 DOCKER-USER + IPv6 WAN shields in
+   /etc/firewall.user + /etc/config/firewall, and disables baidupan.
+
+--- STEP 7: MENU [5] — FINAL VERIFICATION ---
+1. Choose [5], press Enter for IP, enter your NEW root SSH password.
+2. Verify every status line is GREEN (RA70, 1.0.140, CN, SSH OPEN,
+   Telnet CLOSED, atf=1, bdata=CN, WAN Shield=/etc/firewall.user,
+   Legacy 1-min Cron=NONE). All done!
+
+========================================================================
+3. UPGRADING FROM OLD v1.0 / v2.0?
+========================================================================
+Do NOT re-run [1] if you are already on China 1.0.140!
+Just run [2], [4], and [5] once with v2.1.
+
+========================================================================
+4. SAFETY, ROLLBACK & OFFICIAL TFTP RECOVERY
+========================================================================
+- Primary bootloaders (SBL1/APPSBL/CDT/MIBIB/TZ) are NEVER touched.
+- Dual-boot rollback, raw bdata restore (CN->EU), and Xiaomi MiWiFi
+  Repair Tool (TFTP, static IP 192.168.31.100) instructions are in
+  README.md.
+
+========================================================================
+5. REGULATORY NOTICE & LICENSE
+========================================================================
+- CountryCode=CN / 30 dBm (1000 mW) may exceed EU/ETSI/local RF limits.
+  Local regulatory compliance is solely the user's responsibility.
+- GitHub : https://github.com/Leekin2/AX9000-China-Dev
+- License: MIT (see LICENSE)

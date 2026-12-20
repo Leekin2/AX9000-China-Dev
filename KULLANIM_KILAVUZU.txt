@@ -1,68 +1,157 @@
 ========================================================================
-  XIAOMI AX9000 (RA70) GLOBAL -> CIN GELISTIRICI (1.0.140) ARACI v2.0
-                           KULLANIM KILAVUZU
+  XIAOMI AX9000 (RA70) GLOBAL -> CIN GELISTIRICI (1.0.140) ARACI v2.1
+               SIFIRDAN A'DAN Z'YE KULLANIM KILAVUZU (TR)
 ========================================================================
 
-Bu arac, Global (EU) Xiaomi AX9000 (RA70) modeminizi bootloader
-bolumlerine (SBL1, APPSBL, CDT, MIBIB) hic dokunmadan resmi Cin
-Gelistirici 1.0.140 surumune gecirir, Xiaomi Home (Mi Home) uyumu icin
-Saf CN + kalici donanim BData (EU -> CN) donusumunu yapar ve 7/24
-Docker/USB 3.0 + 4 MB TCP Ag Turbo paketini kurar.
+Bu kilavuz, daha once hic SSH veya terminal kullanmamis bir kisinin bile
+sifir kutudan cikardigi Global Xiaomi AX9000 (Model: RA70) modemini
+hatasiz sekilde Cin Gelistirici (1.0.140 Dev) surumune gecirebilmesi
+icin adim adim hazirlanmistir.
 
---- HIZLI BASLANGIC (ADIM ADIM) ---
+========================================================================
+1. BASLAMADAN ONCE HAZIRLAYACAGINIZ 4 SEY
+========================================================================
+1) Windows 10/11 bilgisayar + 1 adet ETHERNET (LAN) kablosu
+   - Wi-Fi yerine MUTLAKA Ethernet kablosu kullanin.
+   - Islem sirasinda bilgisayarinizdaki VPN / WARP / Tailscale'i kapatin.
+   - Flash ve reboot sirasinda modemin fisini ASLA cekmeyin.
 
-1. HAZIRLIK
-   - Bilgisayari AX9000 modeme Ethernet kablosu (onerilen) veya Wi-Fi
-     ile baglayin (http://192.168.31.1 erisilebilir olmali).
-   - AX9000_Cin_Dev_Gecis_Araci.exe dosyasini calistirin.
-     (Resmi 44 MB'lik root_1.0.140.ubi dosyasi EXE icine gomuludur.)
+2) Bu Aracin Kendisi (v2.1):
+   - EN KOLAY YOL: GitHub Releases sayfasindan hazir derlenmis
+     "AX9000_Cin_Dev_Gecis_Araci.exe" dosyasini indirin (Python gerekmez).
+   - ALTERNATIF (Python):
+       pip install -r requirements.txt
+       python ax9000_flash_tool.py
+     (Not: AX9000 Dropbear v2017.75 yalnizca ssh-rsa destekledigi icin
+     requirements.txt bilerek paramiko>=3.4.0,<4.0.0 kurar.)
 
-2. ADIM [1] - CIN GELISTIRICI 1.0.140 SURUMUNE GECIS
-   - Menuden [1] secenegini secin, fabrika ayarlari sifirlama onayini
-     verin (E), modem IP (192.168.31.1) ve Web Yonetici Sifrenizi girin.
-   - Arac otomatik olarak NVRAM/BData yedegini Yedekler/ klasorune
-     alir, bos rootfs yuvasina yazar, NAND/UBI dogrulamasi yapar ve
-     modemi yeniden baslatir.
-   - On LED 2-3 dakika turuncu yanip SABIT MAVIYE donene kadar fisi
-     cekmeyin. Ardindan http://192.168.31.1 adresinden Wi-Fi kurun.
+3) Resmi Xiaomi AX9000 Cin Gelistirici 1.0.140 Yazilimi (BIRI YETERLI):
+   - miwifi_ra70_all_develop_1.0.140.bin
+     (Resmi .bin dosyasi; arac icindeki root.ubi'yi otomatik ayiklar)
+   VEYA
+   - root_1.0.140.ubi
+     * Beklenen boyut  : 44,040,192 bayt
+     * Beklenen SHA-256: 3fcb6f0c45c5a9fae4fc5ce3f9562a4d608c7b83d6d4ce05bbcfb9009d5ef81c
+     * Beklenen MD5    : dabb7639c015e4e93457e9e193315a27
 
-3. ADIM [2] - KALICI ROOT SSH KURULUMU
-   - Menuden [2] secenegiyle kalici Dropbear SSH (Port 22) ve Telnet
-     erisimini aktif edin (Varsayilan: root / root).
-   - Kurulumdan sonra SSH uzerinden `passwd` yazip kendi guclu root
-     sifrenizi belirlemeniz onerilir.
+   ONEMLI: Xiaomi telif haklari nedeniyle ROM dosyasi .exe icine gomulu
+   degildir. Bu dosyayi .exe (veya .py) ile BIREBIR AYNI KLASORE koyun:
 
-4. ADIM [3] - SAF CN + XIAOMI HOME DUZELTMESI & KALICI BDATA (EU -> CN)
-   - Yazilim tarafindaki tum EU/RU bulut ayarlarini api.miwifi.com
-     yapar, Xiaomi Home'da "Ag baglanti hatasi" veren yarim kalmis
-     bind durumunu temizler, 4 Wi-Fi radyosunu tam guce (30 dBm) ceker.
-   - Onayinizla ham bdata yedegini (/data/bdata_backup_original.bin)
-     koruma altina alip donanim bdata bolumunu kalici CountryCode=CN
-     yapar (boot_wait=on, atf=1, ssh_en=1, telnet_en=1 korunur).
+     C:\AX9000\
+      |-- AX9000_Cin_Dev_Gecis_Araci.exe
+      |-- miwifi_ra70_all_develop_1.0.140.bin   (VEYA root_1.0.140.ubi)
 
-   XIAOMI HOME ESLESTIRME IPUCLARI:
-   * Uygulamada Bolge: Cin Anakarasi (Chinese Mainland) olmali.
-   * Eslestirme sirasinda telefondaki VPN / Tailscale / Ozel DNS'i
-     gecici olarak kapatin.
-   * AdGuard / Pi-hole kullaniyorsaniz miwifi.com, io.mi.com,
-     sdkconfig.xiaomi.com, statusapi.micloud.xiaomi.net alan adlarina
-     izin verin.
-   * ONEMLI: Xiaomi Home "Sistem guncellemesi var" derse ASLA
-     guncelleme yapmayin! 1.0.140 Dev surumunde kalin.
+4) Sifir Global Modemde Ilk SSH Acma Araci (Sadece 1 kez gerekir):
+   - Acik kaynak xmir-patcher:
+     https://github.com/openwrt-xiaomi/xmir-patcher
 
-5. ADIM [4] - DOCKER WIPE KORUMASI, USB 3.0 & 4 MB TCP TURBO + WAN KALKANI
-   - Xiaomi mi_docker USB disk silme hatasini (wipe bug) yamalar
-     (.bak_orig yedegi alinarak).
-   - /etc/rc.local icine kalici USB 3.0 SSD kuyruk kararliligi
-     (noop / 32 / 8), 1 GB RAM bellek korumasi ve 4 MB TCP Ag Turbo
-     ayarlarini (rmem/wmem=4194304, tcp_fastopen=3) ekler.
-   - /etc/firewall.user uzerinden DOCKER-USER WAN guvenlik kalkani
-     kurar ve gereksiz baidupan servisini devre disi birakir.
+========================================================================
+2. SIFIR KUTUDAN CIKAN GLOBAL AX9000 — ADIM ADIM KURULUM
+========================================================================
 
-6. ADIM [5] - GELISMIS DURUM VE BOLGE KONTROLU
-   - Modem modeli, aktif ROM, bolge/dil, acik portlar, bootloader
-     (atf / boot_wait), donanim BData, MiWiFi API, Ag Turbo ve Docker
-     Wipe Koruma durumunu tek ekranda dogrular.
+--- ADIM 0: ILK KURULUM (http://192.168.31.1) ---
+1. AX9000'i prize takin ve ~1 dk acilmasini bekleyin.
+2. Ethernet kablosunu PC ile AX9000'in LAN portuna (1/2/3/4 — 2.5G WAN
+   portuna DEGIL!) takin.
+3. Chrome/Edge ile http://192.168.31.1 adresine girin, ilk Wi-Fi ve
+   Web Yonetim Sifresi kurulumunu tamamlayin. Web sifrenizi not edin!
+   (Modeminiz zaten kuruluysa dogrudan Adim 1'e gecin.)
 
-GitHub: https://github.com/Leekin2/AX9000-China-Dev
-Lisans: MIT
+--- ADIM 1: STOK GLOBAL MODEMDE YETKILI SSH ACMA (1 KEZ) ---
+Stok Global AX9000'de SSH (Port 22) fabrikasyon kapalidir. Bu arac
+guvenlik ilkeleri geregi gizli exploit icermez; once xmir-patcher ile
+SSH aciyoruz:
+1. PC'de Python yoksa python.org'dan kurun ("Add python.exe to PATH"
+   kutusunu MUTLAKA isaretleyin).
+2. https://github.com/openwrt-xiaomi/xmir-patcher -> Code -> Download ZIP
+   indirip ornegin C:\xmir-patcher klasorune cikartin.
+3. Klasordeki run.bat dosyasina cift tiklayin.
+4. Menuden [2] Connect to device (install exploit) secin ve Adim 0'da
+   belirlediginiz Modem Web Sifresini yazip Enter'a basin.
+5. Ekranda SSH acildigi ve root sifresinin ne oldugu yazar (AX9000'de
+   genellikle "root" olur). Not edip xmir-patcher'i kapatin.
+
+--- ADIM 2: v2.1 ARACINI CALISTIRMA ---
+1. C:\AX9000 klasorundeki AX9000_Cin_Dev_Gecis_Araci.exe dosyasina cift
+   tiklayin (Yonetici yetkisi gerekmez).
+2. Windows SmartScreen uyari verirse "Ek bilgi" -> "Yine de calistir"
+   tiklayin (isterseniz SHA256SUMS.txt ile dogrulayabilirsiniz).
+3. NOT: Terminalde sifre yazarken ekranda harf/yildiz GORUNMEZ. Bu
+   normal guvenlik davranisidir; sifreyi yazip Enter'a basin!
+
+--- ADIM 3: MENUDE [1] — CIN GELISTIRICI 1.0.140 GECISI ---
+1. [1] yazip Enter'a basin.
+2. IP icin dogrudan Enter'a basin (192.168.31.1), Root SSH Sifresi icin
+   Adim 1'de aldiginiz sifreyi (genellikle root) yazip Enter'a basin.
+3. Onay sorusunda E yazip Enter'a basin.
+4. Windows Guvenlik Duvari "Ozel Aglar" izni sorarsa IZIN VER tiklayin
+   (arac yalnizca yerel LAN IP ve 8998 portundan 44 MB dosyayi yollar).
+5. Arac otomatik olarak:
+   - RA70 donanimini dogrular;
+   - NVRAM/BData metin yedekleri + ham bdata (.bin) yedegini SHA-256
+     dogrulamasiyla PC'deki Yedekler\ klasorune kaydeder;
+   - Yalnizca bos 2. yuvaya yazar, ubinfo -a ile geri okuyup dogrular;
+   - Temiz 1.0.140 /data/etc hazirlar (Global dnsmasq cokmesi sifir,
+     eski Global ayarlar /data/etc_bak'ta, root SSH sifreniz korunur);
+   - Telnet kapali, SSH acik olarak 1.0.140 ile yeniden baslatir.
+6. 1-3 dk bekleyin (on LED sabit maviye doner).
+7. COK ONEMLI — TARAYICIDAN ILK KURULUMU YAPIN:
+   - Chrome/Edge ile http://192.168.31.1 acin.
+   - Sayfaya sag tik -> "Turkce diline cevir" secin.
+   - Wi-Fi adinizi ve yeni Web Yonetim Sifrenizi kurun (~30 saniye).
+
+--- ADIM 4: MENUDE [2] — GUCLU ROOT SSH SIFRESI & TELNET KAPAMA ---
+1. Ana menude [2] secin, IP (Enter) ve eski SSH sifrenizi girin.
+2. En az 8 karakterli GUCLU bir yeni root SSH sifresi belirleyin
+   (iki kez yazin ve MUTLAKA not edin!).
+3. Eski 1 dakikalik cron (varsa) temizlenir, acilista tek sefer calisan
+   kalici /etc/rc.local SSH kurulur ve Telnet (Port 23) kalici kapanir.
+* Bundan sonraki [3], [4] ve [5] adimlarinda YENI guclu sifrenizi girin!
+
+--- ADIM 5: MENUDE [3] — SAF CN + XIAOMI HOME & KALICI BDATA (EU->CN) ---
+1. Ana menude [3] secin, IP (Enter) ve YENI root SSH sifrenizi girin.
+2. Yazilim EU/RU bulut ayarlari Saf CN (api.miwifi.com) yapilir,
+   Xiaomi Home eslestirme kilidi sifirlanir, 4 radyo CN/max olur.
+3. Ham bdata yedegi SHA-256 dogrulamasiyla PC'ye kaydedilir.
+4. "Donanim bdata CountryCode=CN yapilsin mi? [E/H]" sorusuna E deyin.
+   Modem 2 kez otomatik yeniden baslar (~2 dk, fisini cekmeyin!).
+5. XIAOMI HOME (MI HOME) ESLESTIRME:
+   - Uygulamada Bolge: Cin Anakarasi (Chinese Mainland) secin.
+   - Eslestirme sirasinda telefondaki VPN / Tailscale / Ozel DNS kapatin.
+   - UYARI: "Sistem guncellemesi var" uyarisini ASLA ONAYLAMAYIN!
+
+--- ADIM 6: MENUDE [4] — DOCKER WIPE KORUMASI, TURBO & WAN KALKANI ---
+1. Ana menude [4] secin, IP (Enter) ve YENI root SSH sifrenizi girin.
+2. mi_docker USB disk silme hatasi yamalanir (.bak_orig yedekli),
+   USB 3.0 SSD kararliligi + 4 MB TCP Turbo (/etc/rc.local) ve kalici
+   IPv4 DOCKER-USER + IPv6 WAN kalkani (/etc/firewall.user +
+   /etc/config/firewall) kurulur; gereksiz baidupan kapatilir.
+
+--- ADIM 7: MENUDE [5] — SON KONTROL ---
+1. Ana menude [5] secin, IP (Enter) ve YENI root SSH sifrenizi girin.
+2. Tum satirlarin YESIL oldugunu dogrulayin (RA70, 1.0.140, CN, SSH
+   ACIK, Telnet KAPALI, atf=1, bdata=CN, WAN Kalkan=/etc/firewall.user,
+   Eski 1dk Cron=YOK). Islem tamam!
+
+========================================================================
+3. ESKI v1.0 / v2.0 KULLANICILARI ICIN NOT
+========================================================================
+Zaten Cin 1.0.140 kuruluysa [1] adimini TEKRAR CALISTIRMAYIN!
+Sadece v2.1 ile menuden [2], [4] ve [5] adimlarini 1 kez uygulayin.
+
+========================================================================
+4. YEDEKLER, GERI DONUS & TFTP KURTARMA
+========================================================================
+- Ana on yukleyicilere (SBL1/APPSBL/CDT/MIBIB/TZ) HIC dokunulmaz.
+- Yedekleriniz PC'deki Yedekler\ klasorundedir (silmeyin!).
+- Dual-Boot geri donus, ham bdata geri yukleme (CN->EU) ve resmi Xiaomi
+  MiWiFi Repair Tool (TFTP, statik 192.168.31.100) kurtarma komutlari
+  README.md icinde ayrintili olarak yer alir.
+
+========================================================================
+5. YASAL UYARI & LISANS
+========================================================================
+- CountryCode=CN / 30 dBm (1000 mW) cikis gucu Turkiye ve AB (ETSI)
+  yasal limitlerini asabilir; mevzuata uyum sorumlulugu kullaniciyadir.
+- GitHub: https://github.com/Leekin2/AX9000-China-Dev
+- Lisans: MIT (LICENSE dosyasina bakiniz)

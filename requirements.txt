@@ -1,1 +1,4 @@
 requests>=2.28.0
+# AX9000 Dropbear v2017.75 yalnizca ssh-rsa anahtarini destekler;
+# Paramiko 4.0+ ssh-rsa destegini kaldirdigi icin 3.x serisi sabitlenir.
+paramiko>=3.4.0,<4.0.0
