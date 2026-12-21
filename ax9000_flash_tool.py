@@ -4,9 +4,11 @@
 Xiaomi AX9000 (RA70) Global -> China Developer 1.0.140 Gecis ve Guvenlik Araci (v2.1)
 - Bootloader-guvenli (SBL1 / APPSBL / CDT / MIBIB / TZ bolumlerine dokunmaz)
 - Cift Yuva (Dual-Boot) izolasyonu + ubinfo -a donanim NAND geri okuma dogrulamasi
-- Flash sonrasi SSH kilitlenmesini ve Global dnsmasq cokmesini onleyen temiz /data/etc hazirlama
-- Sifreli SSH (Dropbear v2017.75 ssh-rsa uyumlu Paramiko 3.x), cift taraf SHA-256,
-  PC ham bdata yedegi, boot-only SSH kaliciligi ve gercekten kalici IPv4/IPv6 WAN kalkani.
+- Flash sonrasi SSH kilitlenmesini, mtd23 (cfg_bak) eski Global geri yuklemesini ve
+  Global dnsmasq cokmesini onleyen temiz /data/etc hazirlama
+- Sifreli SSH (Dropbear v2017.75 ssh-rsa uyumlu Paramiko 3.x), HDR1/HDR2 .bin ayiklama,
+  cift taraf SHA-256, PC ham bdata yedegi, boot-only SSH kaliciligi ve
+  0-saniye DOCKER-USER + PPPoE + IPv6 (ICMPv6/DHCPv6 guvenli) kalici WAN kalkani.
 """
 
 import base64
@@ -116,16 +118,32 @@ def check_paramiko_dropbear_compat():
     )
 
 
+def get_app_dir():
+    """PyInstaller (.exe) ve Python kaynak calistirmasinda guvenilir uygulama dizini."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+
 def extract_ubi_from_xiaomi_bin(bin_path, out_ubi_path):
     """
-    Xiaomi HDR1 firmware kapsayicisindan (.bin) root.ubi / ubi bolumunu ayiklar.
+    Xiaomi HDR1 / HDR2 firmware kapsayicisindan (.bin) root.ubi / ubi bolumunu ayiklar.
+    - HDR1: 8 bolum ofseti bayt 16..48
+    - HDR2: 8 bolum ofseti bayt 48..80
     """
     with open(bin_path, "rb") as f:
-        header = f.read(48)
-        if len(header) < 48 or header[:4] != b"HDR1":
-            return False, "Dosya gecerli bir Xiaomi HDR1 (.bin) paketi degil."
+        header = f.read(80)
+        if len(header) < 48 or header[:4] not in (b"HDR1", b"HDR2"):
+            return False, "Dosya gecerli bir Xiaomi HDR1/HDR2 (.bin) paketi degil."
 
-        file_offsets = struct.unpack("<8I", header[16:48])
+        fmt = header[:4].decode("ascii")
+        if fmt == "HDR2":
+            if len(header) < 80:
+                return False, "HDR2 ustbilgisi eksik."
+            file_offsets = struct.unpack("<8I", header[48:80])
+        else:
+            file_offsets = struct.unpack("<8I", header[16:48])
+
         for off in file_offsets:
             if off == 0:
                 continue
@@ -139,16 +157,21 @@ def extract_ubi_from_xiaomi_bin(bin_path, out_ubi_path):
             name = raw_name.split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip()
             if name.lower() in ("root.ubi", "rootfs.ubi") or name.lower().endswith(".ubi"):
                 remaining = size
+                first_chunk = True
                 with open(out_ubi_path, "wb") as out_f:
                     while remaining > 0:
                         chunk = f.read(min(65536, remaining))
                         if not chunk:
                             return False, f"'{name}' bolumu eksik okundu."
+                        if first_chunk:
+                            if not chunk.startswith(b"UBI#"):
+                                return False, f"'{name}' bolumu gecerli bir UBI# imaji degil."
+                            first_chunk = False
                         out_f.write(chunk)
                         remaining -= len(chunk)
-                return True, f"HDR1 paketinden '{name}' ({size} bayt) cikarildi."
+                return True, f"{fmt} paketinden '{name}' ({size} bayt) cikarildi."
 
-    return False, "HDR1 paketinde .ubi bolumu bulunamadi."
+    return False, f"{fmt} paketinde .ubi bolumu bulunamadi."
 
 
 def locate_firmware_payload(search_dirs=None):
@@ -157,7 +180,7 @@ def locate_firmware_payload(search_dirs=None):
     miwifi_ra70_all_develop_1.0.140.bin dosyasini arar (EXE icine gomulu ROM tasimaz).
     """
     if search_dirs is None:
-        exe_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+        exe_dir = get_app_dir()
         cwd = os.path.abspath(os.getcwd())
         search_dirs = [exe_dir] if exe_dir == cwd else [exe_dir, cwd]
 
@@ -513,8 +536,19 @@ def download_router_file_verified(ssh, remote_path, local_path):
     return True, local_sha
 
 
+def trigger_reboot_safe(ssh):
+    """
+    Modemi yeniden baslatir. Dropbear baglantiyi aninda keserse hata firlatmaz;
+    1 saniyelik arka plan gecikmesiyle temiz SSH cikisi saglar.
+    """
+    try:
+        ssh.exec_cmd("sh -c '(sleep 1; reboot) >/dev/null 2>&1 </dev/null &'", timeout=5)
+    except Exception:
+        pass
+
+
 def get_backup_dir():
-    backup_folder = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "Yedekler")
+    backup_folder = os.path.join(get_app_dir(), "Yedekler")
     os.makedirs(backup_folder, exist_ok=True)
     return backup_folder
 
@@ -598,6 +632,16 @@ def build_prepare_clean_etc_cmd(rootfs_vol_id, active_slot, target_slot):
         "rm -rf /data/etc_new /data/ini_new\n"
         "cp -a \"$MNT/etc\" /data/etc_new\n"
         "if [ -d \"$MNT/ini\" ]; then cp -a \"$MNT/ini\" /data/ini_new; fi\n"
+        # 1.0.140 /rom/etc/config/xiaoqiang sadece 2 satirdir; 90_mount_bind_etc icindeki
+        # do_data_mount_fail_recover() <3 satir gorurse mtd23 (cfg_bak) icindeki eski Global
+        # /etc/config/* dosyalarini geri yukler! INITTED='NO' + PRIVACY='1' ile >=3 satir garanti edilir.
+        "mkdir -p /data/etc_new/config\n"
+        "if [ -f /data/etc_new/config/xiaoqiang ]; then\n"
+        "  grep -q \"option INITTED\" /data/etc_new/config/xiaoqiang || printf \"\\toption INITTED 'NO'\\n\" >> /data/etc_new/config/xiaoqiang\n"
+        "  grep -q \"option PRIVACY\" /data/etc_new/config/xiaoqiang || printf \"\\toption PRIVACY '1'\\n\" >> /data/etc_new/config/xiaoqiang\n"
+        "else\n"
+        "  printf \"config core 'common'\\n\\toption INITTED 'NO'\\n\\toption PRIVACY '1'\\n\" > /data/etc_new/config/xiaoqiang\n"
+        "fi\n"
         # 1.0.140 CHANNEL='release' dropbear kilidini kaldir
         "sed -i 's/= \"release\"/= \"XXXXXX\"/g' /data/etc_new/init.d/dropbear\n"
         "chmod 0755 /data/etc_new/init.d/dropbear\n"
@@ -651,6 +695,7 @@ def build_mi_docker_patch_cmd():
     """
     Yalnizca satirin sonundaki ciplak `rm -rf $MI_DOCKER_PATH` (ve tirnakli/suslu varyantlari)
     hedefler; `rm -rf $MI_DOCKER_PATH/ca-certificates...` gibi alt dosya temizliklerini BOZMAZ.
+    Ayrica USB SSD'de halihazirda mi_docker kuruluysa gercek UCI anahtari olan docker_install='1' korunur.
     """
     return (
         "for f in /usr/sbin/mi_docker_disk_manage.sh /etc/init.d/mi_docker; do "
@@ -663,43 +708,73 @@ def build_mi_docker_patch_cmd():
         "-e 's|rm -rf \"\\${MI_DOCKER_PATH}\"[[:space:]]*$|logger -t ax9000_guard \"Blocked mi_docker wipe\"|g' "
         "\"$f\"; "
         "fi; done; "
-        "uci set mi_docker.settings.enabled='1' 2>/dev/null && uci commit mi_docker 2>/dev/null || true"
+        "if [ -d /mnt/docker_disk/mi_docker ]; then "
+        "uci set mi_docker.settings.docker_install='1' 2>/dev/null && uci commit mi_docker 2>/dev/null || true; "
+        "fi"
     )
 
 
 def build_docker_firewall_cmd():
     """
-    /etc/firewall.user icine IPv4 DOCKER-USER WAN DROP ve IPv6 WAN INPUT/FORWARD DROP
-    kurallarini yazar, /etc/config/firewall icine aktif UCI include ekler ve fw3 reload uygular.
+    /etc/firewall.user icine:
+      1) Boot aninda dockerd'den once hazir 0-saniye IPv4 DOCKER-USER WAN DROP (fiziksel WAN + pppoe-wan),
+      2) ICMPv6 (NDP/RA) ve DHCPv6 (UDP 547->546) trafigini koruyarak istenmeyen IPv6 WAN baglantilarini
+         engelleyen ozel AX9000_WAN6_IN / AX9000_WAN6_FWD zincirleri
+    yazar, /etc/config/firewall icine family='any' ile aktif UCI include ekler ve fw3 reload uygular.
     """
+    shield_block = (
+        "# === AX9000 WAN SHIELD START ===\n"
+        "WAN_IF=$(uci -q get network.wan.ifname 2>/dev/null | awk '{print $1}')\n"
+        "[ -n \"$WAN_IF\" ] || WAN_IF=eth4\n"
+        "WAN_IFS=\"$WAN_IF\"\n"
+        "[ \"$WAN_IF\" = \"pppoe-wan\" ] || WAN_IFS=\"$WAN_IFS pppoe-wan\"\n"
+        "iptables -N DOCKER-USER 2>/dev/null || true\n"
+        "iptables -C FORWARD -j DOCKER-USER 2>/dev/null || iptables -I FORWARD 1 -j DOCKER-USER\n"
+        "for _wif in $WAN_IFS; do\n"
+        "  iptables -C DOCKER-USER -i \"$_wif\" -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP 2>/dev/null || \\\n"
+        "    iptables -I DOCKER-USER 1 -i \"$_wif\" -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP\n"
+        "done\n"
+        "iptables -C DOCKER-USER -j RETURN 2>/dev/null || iptables -A DOCKER-USER -j RETURN\n"
+        "if command -v ip6tables >/dev/null 2>&1; then\n"
+        "  ip6tables -N AX9000_WAN6_IN 2>/dev/null || true\n"
+        "  ip6tables -F AX9000_WAN6_IN\n"
+        "  ip6tables -A AX9000_WAN6_IN -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT\n"
+        "  ip6tables -A AX9000_WAN6_IN -p ipv6-icmp -j ACCEPT\n"
+        "  ip6tables -A AX9000_WAN6_IN -p udp --sport 547 --dport 546 -j ACCEPT\n"
+        "  ip6tables -A AX9000_WAN6_IN -j DROP\n"
+        "  ip6tables -N AX9000_WAN6_FWD 2>/dev/null || true\n"
+        "  ip6tables -F AX9000_WAN6_FWD\n"
+        "  ip6tables -A AX9000_WAN6_FWD -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT\n"
+        "  ip6tables -A AX9000_WAN6_FWD -p ipv6-icmp -j ACCEPT\n"
+        "  ip6tables -A AX9000_WAN6_FWD -j DROP\n"
+        "  for _wif in $WAN_IFS; do\n"
+        "    ip6tables -C INPUT -i \"$_wif\" -j AX9000_WAN6_IN 2>/dev/null || ip6tables -I INPUT 1 -i \"$_wif\" -j AX9000_WAN6_IN\n"
+        "    ip6tables -C FORWARD -i \"$_wif\" -j AX9000_WAN6_FWD 2>/dev/null || ip6tables -I FORWARD 1 -i \"$_wif\" -j AX9000_WAN6_FWD\n"
+        "  done\n"
+        "fi\n"
+        "# === AX9000 WAN SHIELD END ===\n"
+    )
     return (
-        "WAN_IF=$(uci -q get network.wan.ifname || echo eth4); "
-        "WAN_IF=$(echo $WAN_IF | awk '{print $1}'); "
-        "[ -n \"$WAN_IF\" ] || WAN_IF=eth4; "
         "touch /etc/firewall.user; "
-        "sed -i '/# AX9000_V2_DOCKER_WAN_SHIELD/d' /etc/firewall.user; "
-        "sed -i '/# AX9000_V2_IPV6_WAN_SHIELD/d' /etc/firewall.user; "
-        "echo \"iptables -L DOCKER-USER >/dev/null 2>&1 && "
-        "(iptables -C DOCKER-USER -i $WAN_IF -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP 2>/dev/null || "
-        "iptables -I DOCKER-USER 1 -i $WAN_IF -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP) "
-        "# AX9000_V2_DOCKER_WAN_SHIELD\" >> /etc/firewall.user; "
-        "echo \"command -v ip6tables >/dev/null 2>&1 && ("
-        "ip6tables -C INPUT -i $WAN_IF -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP 2>/dev/null || "
-        "ip6tables -I INPUT 1 -i $WAN_IF -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP; "
-        "ip6tables -C FORWARD -i $WAN_IF -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP 2>/dev/null || "
-        "ip6tables -I FORWARD 1 -i $WAN_IF -m conntrack ! --ctstate RELATED,ESTABLISHED -j DROP) "
-        "# AX9000_V2_IPV6_WAN_SHIELD\" >> /etc/firewall.user; "
+        "sed -i '/# AX9000_V2_DOCKER_WAN_SHIELD/d; /# AX9000_V2_IPV6_WAN_SHIELD/d; "
+        "/# === AX9000 WAN SHIELD START ===/,/# === AX9000 WAN SHIELD END ===/d' /etc/firewall.user; "
+        "cat << 'EOF' >> /etc/firewall.user\n"
+        f"{shield_block}"
+        "EOF\n"
         "if ! grep -q '/etc/firewall.user' /etc/config/firewall 2>/dev/null; then "
         "uci set firewall.user=include; "
         "uci set firewall.user.type='script'; "
         "uci set firewall.user.path='/etc/firewall.user'; "
+        "uci set firewall.user.family='any'; "
         "uci set firewall.user.reload='1'; "
         "uci set firewall.user.enabled='1'; "
         "uci commit firewall; "
         "fi; "
         "fw3 reload >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true; "
         "sh /etc/firewall.user >/dev/null 2>&1 || true; "
-        "echo \"WAN_SHIELD_IF=$WAN_IF\""
+        "WAN_IF=$(uci -q get network.wan.ifname 2>/dev/null | awk '{print $1}'); "
+        "[ -n \"$WAN_IF\" ] || WAN_IF=eth4; "
+        "echo \"WAN_SHIELD_IF=$WAN_IF+pppoe-wan\""
     )
 
 
@@ -902,6 +977,9 @@ def do_flash_process(ip, root_pass):
                 "nvram set flag_try_sys2_failed=0 && "
                 "nvram set flag_format_overlay=0 && "
                 "nvram set flag_ota_reboot=0 && "
+                "nvram set restore_defaults=0 && "
+                "(nvram unset flag_init_root_pwd 2>/dev/null || true) && "
+                "(nvram unset overlay_mount_failed 2>/dev/null || true) && "
                 "nvram commit && "
                 "rm -f /tmp/root_1.0.140.ubi && sync; sync"
             )
@@ -911,7 +989,7 @@ def do_flash_process(ip, root_pass):
                 return False
 
             print(c_cyan("[-] Modem yeniden baslatiliyor..."))
-            ssh.exec_cmd("reboot", timeout=5)
+            trigger_reboot_safe(ssh)
         finally:
             ssh.close()
 
@@ -1092,7 +1170,9 @@ def do_pure_cn_conversion(ip, root_pass):
         print(c_yellow("      Bu islem 2 kez yeniden baslatma gerektirir. Elektrik kesilmemelidir!"))
         ans = input(c_bold("Donanim bdata bolumunu kalici CountryCode=CN yapmak istiyor musunuz? [E/H]: ")).strip().lower()
         if ans not in ("e", "evet", "y", "yes"):
-            print(c_green("[+] Yalnizca yazilim CN uygulandi, donanim bdata degistirilmedi."))
+            print(c_cyan("[-] Wi-Fi radyolari CN / max guc ile yeniden yukleniyor..."))
+            ssh.exec_cmd("wifi reload >/dev/null 2>&1 </dev/null &", timeout=5)
+            print(c_green("[+] Yalnizca yazilim CN uygulandi (Wi-Fi yenilendi), donanim bdata degistirilmedi."))
             print_mihome_tips()
             return True
 
@@ -1108,7 +1188,7 @@ def do_pure_cn_conversion(ip, root_pass):
         if rc_w != 0:
             print(c_red("[HATA] crash bolumu yazilamadi, islem durduruldu."))
             return False
-        ssh.exec_cmd("reboot", timeout=5)
+        trigger_reboot_safe(ssh)
     finally:
         ssh.close()
 
@@ -1145,7 +1225,7 @@ def do_pure_cn_conversion(ip, root_pass):
         print(c_green(f"[+] Ham flas (/dev/{bdata_mtd}) dogrulandi: CountryCode=CN (telnet_en=0)."))
         print(c_cyan("[-] crash temizleniyor (bdata yazma korumasi geri kilitleniyor) ve son reboot baslatiliyor..."))
         ssh2.exec_cmd("mtd erase crash && sync", timeout=15)
-        ssh2.exec_cmd("reboot", timeout=5)
+        trigger_reboot_safe(ssh2)
     finally:
         ssh2.close()
 

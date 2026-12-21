@@ -62,6 +62,9 @@ class TestAx9000FlashToolV21(unittest.TestCase):
         cmd = tool.build_prepare_clean_etc_cmd(rootfs_vol_id=1, active_slot=0, target_slot=1)
         self.assertIn("ubiblock --create", cmd)
         self.assertIn("mount -t squashfs -o ro", cmd)
+        self.assertIn("option INITTED 'NO'", cmd)
+        self.assertIn("option PRIVACY '1'", cmd)
+        self.assertIn("/data/etc_new/config/xiaoqiang", cmd)
         self.assertIn('/data/etc_new/init.d/dropbear', cmd)
         self.assertIn('= "XXXXXX"', cmd)
         self.assertIn("/etc/shadow", cmd)
@@ -75,6 +78,8 @@ class TestAx9000FlashToolV21(unittest.TestCase):
     def test_mi_docker_patch_only_targets_root_wipe_not_subpaths(self):
         cmd = tool.build_mi_docker_patch_cmd()
         self.assertIn("[[:space:]]*$", cmd)
+        self.assertIn("docker_install='1'", cmd)
+        self.assertNotIn("mi_docker.settings.enabled", cmd)
         # Python regex ile gercek /rom/etc/init.d/mi_docker satirlarini simule et
         line_root = "\t\t\trm -rf $MI_DOCKER_PATH"
         line_sub = "\t\trm -rf $MI_DOCKER_PATH/ca-certificates_20200601-1_all.ipk"
@@ -82,12 +87,12 @@ class TestAx9000FlashToolV21(unittest.TestCase):
         self.assertIsNotNone(pat.search(line_root))
         self.assertIsNone(pat.search(line_sub))
 
-    def test_hdr1_extractor_roundtrip(self):
+    def test_hdr1_and_hdr2_extractor_roundtrip(self):
         fake_ubi = b"UBI#" + b"\x11\x22\x33\x44" * 256
         with tempfile.TemporaryDirectory() as td:
+            # HDR1 (ofset tablosu bayt 16..48)
             bin_path = os.path.join(td, "miwifi_ra70_all_develop_1.0.140.bin")
-            out_ubi = os.path.join(td, "extracted.ubi")
-
+            out_ubi = os.path.join(td, "extracted_hdr1.ubi")
             entry_offset = 64
             hdr = b"HDR1" + struct.pack("<IIHH", 0, 0, 0, 0) + struct.pack("<8I", entry_offset, 0, 0, 0, 0, 0, 0, 0)
             hdr = hdr.ljust(entry_offset, b"\x00")
@@ -100,6 +105,28 @@ class TestAx9000FlashToolV21(unittest.TestCase):
             with open(out_ubi, "rb") as f:
                 self.assertEqual(f.read(), fake_ubi)
 
+            # HDR2 (ofset tablosu bayt 48..80 — RA70 Global 3.0.40 vb.)
+            bin2_path = os.path.join(td, "miwifi_ra70_hdr2.bin")
+            out2_ubi = os.path.join(td, "extracted_hdr2.ubi")
+            entry2_offset = 88
+            hdr2 = b"HDR2" + (b"\x00" * 44) + struct.pack("<8I", entry2_offset, 0, 0, 0, 0, 0, 0, 0)
+            hdr2 = hdr2.ljust(entry2_offset, b"\x00")
+            with open(bin2_path, "wb") as f:
+                f.write(hdr2 + entry_hdr + fake_ubi)
+
+            ok2, msg2 = tool.extract_ubi_from_xiaomi_bin(bin2_path, out2_ubi)
+            self.assertTrue(ok2, msg2)
+            with open(out2_ubi, "rb") as f:
+                self.assertEqual(f.read(), fake_ubi)
+
+            # Bozuk (UBI# baslamayan) payload reddedilmeli
+            bad_bin = os.path.join(td, "bad_magic.bin")
+            bad_out = os.path.join(td, "bad.ubi")
+            with open(bad_bin, "wb") as f:
+                f.write(hdr + entry_hdr + (b"XXXX" + b"\x00" * (len(fake_ubi) - 4)))
+            ok_bad, _ = tool.extract_ubi_from_xiaomi_bin(bad_bin, bad_out)
+            self.assertFalse(ok_bad)
+
     def test_ssh_persist_is_boot_only_and_disables_telnet(self):
         cmd = tool.build_ssh_persist_rc_local_cmd()
         self.assertNotIn("*/1 * * * *", cmd)
@@ -109,14 +136,38 @@ class TestAx9000FlashToolV21(unittest.TestCase):
         self.assertIn("sed -i '/ssh_patch\\.sh/d' /etc/crontabs/root", cmd)
         self.assertIn("NEED_COMMIT", cmd)
 
-    def test_docker_firewall_includes_firewall_user_and_ipv6_shield(self):
+    def test_docker_firewall_includes_zero_window_pppoe_and_ipv6_safe_shield(self):
         cmd = tool.build_docker_firewall_cmd()
+        self.assertIn("iptables -N DOCKER-USER", cmd)
+        self.assertIn("iptables -I FORWARD 1 -j DOCKER-USER", cmd)
+        self.assertIn("pppoe-wan", cmd)
+        self.assertIn("iptables -A DOCKER-USER -j RETURN", cmd)
+        self.assertIn("AX9000_WAN6_IN", cmd)
+        self.assertIn("AX9000_WAN6_FWD", cmd)
+        self.assertIn("-p ipv6-icmp -j ACCEPT", cmd)
+        self.assertIn("--sport 547 --dport 546 -j ACCEPT", cmd)
         self.assertIn("uci set firewall.user=include", cmd)
         self.assertIn("uci set firewall.user.path='/etc/firewall.user'", cmd)
+        self.assertIn("uci set firewall.user.family='any'", cmd)
         self.assertIn("uci commit firewall", cmd)
         self.assertIn("fw3 reload", cmd)
-        self.assertIn("DOCKER-USER", cmd)
-        self.assertIn("ip6tables", cmd)
+
+    def test_trigger_reboot_safe_tolerates_abrupt_disconnect(self):
+        class DroppingSSH:
+            def __init__(self):
+                self.called = False
+
+            def exec_cmd(self, cmd, timeout=5):
+                self.called = True
+                raise EOFError("Dropbear closed channel immediately")
+
+        fake = DroppingSSH()
+        tool.trigger_reboot_safe(fake)
+        self.assertTrue(fake.called)
+
+    def test_get_app_dir_returns_existing_directory(self):
+        d = tool.get_app_dir()
+        self.assertTrue(os.path.isdir(d))
 
     def test_single_file_server_binds_specific_ip_and_serves_only_ubi(self):
         with tempfile.TemporaryDirectory() as td:
@@ -191,6 +242,7 @@ class TestAx9000FlashToolV21(unittest.TestCase):
         self.assertNotIn("*/1 * * * *", src)
         self.assertNotIn("nvram set flag_format_overlay=1", src)
         self.assertIn("nvram set flag_format_overlay=0", src)
+        self.assertIn("nvram unset flag_init_root_pwd", src)
         self.assertIn("ubinfo -a /dev/ubi2", src)
         self.assertIn("api/xqsystem/init_info", src)
 

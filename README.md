@@ -31,13 +31,13 @@ Avrupa / Türkiye (Global) AX9000 modemler fabrikasyon olarak düşük Wi-Fi sin
 
 ### 2. `v2.1` Sürümü Neden Önemli? (`v2.0`'dan Farkları)
 
-Bu sürüm gerçek **AX9000 (`RA70`)** donanımı üzerinde baştan aşağı test edilerek `v2.0`'daki tüm eksikler giderildi:
+Bu sürüm gerçek **AX9000 (`RA70`)** donanımı ve stok `1.0.140` preinit/firewall betikleri üzerinde baştan aşağı doğrulanarak hazırlanmıştır:
 - **Şifreli SSH (Dropbear `v2017.75` Uyumlu):** Telnet yerine şifreli SSH kullanır; AX9000'in gömülü Dropbear sunucusu sadece `ssh-rsa` desteklediği için `paramiko>=3.4.0,<4.0.0` sabitlenmiştir.
-- **Sıfır Kilitlenme & Sıfır Global `dnsmasq` Çökmesi:** Yeni yazdığı `1.0.140` rootfs bölümünü salt-okunur bağlayarak tertemiz Çin `/data/etc` + `/data/ini` hazırlar, eski Global ayarları resmi dual-boot yolu `/data/etc_bak` altında saklar, `1.0.140`'ın `CHANNEL='release'` Dropbear kilidini yamar ve **mevcut root SSH şifrenizi korur**. Cihaz `1.0.140` ile açıldığında **Telnet kapalı, Şifreli SSH ilk saniyeden açık** gelir.
+- **Sıfır Kilitlenme, Sıfır `cfg_bak` Geri Yükleme & Sıfır Global `dnsmasq` Çökmesi:** Yeni yazdığı `1.0.140` rootfs bölümünü salt-okunur bağlayarak tertemiz Çin `/data/etc` + `/data/ini` hazırlar, `90_mount_bind_etc` (`mtd23/cfg_bak`) mekanizmasının eski Global ayarları geri yapıştırmasını engellemek için `/data/etc/config/xiaoqiang` içine temiz `INITTED='NO'` + `PRIVACY='1'` yazar, `flag_init_root_pwd` kilidini temizler, eski Global ayarları `/data/etc_bak` altında saklar, `1.0.140`'ın `CHANNEL='release'` Dropbear kilidini yamar ve **mevcut root SSH şifrenizi korur**. Cihaz `1.0.140` ile açıldığında **Telnet kapalı, Şifreli SSH ilk saniyeden açık** gelir.
 - **Gerçek Donanım Geri Okuması (`ubinfo -a`):** Flash sonrasında `ubiattach` + `ubinfo -a /dev/ubi2` ile `kernel` ve `ubi_rootfs` hacimlerini bizzat doğrulamadan açılış yuvasını kesinlikle değiştirmez.
-- **Çift Taraf `SHA-256` & PC Ham `bdata` Yedeği:** Hem bilgisayarınızda hem modemde `SHA-256` doğrular; donanım `bdata` yazımından önce ham `/dev/mtd18` yedeğini `SHA-256` doğrulamasıyla bilgisayarınızdaki `Yedekler/` klasörüne indirir.
-- **Kalıcı WAN Kalkanı & Flash Ömrü Koruması:** Eski 1 dakikalık `ssh_patch.sh` cron'u kaldırıldı (açılışta 1 kez çalışan `/etc/rc.local` kalıcılığı); IPv4 `DOCKER-USER` + IPv6 WAN koruma kalkanı `/etc/config/firewall` içine kalıcı olarak bağlanır; `mi_docker` yaması alt dosya temizliklerini bozmadan yalnızca kök USB silme komutunu engeller.
-- **Şeffaf `.exe` Derleme:** Git deposunda kapalı `.exe` veya ROM dosyası tutulmaz; Windows `.exe` doğrudan [GitHub Actions](.github/workflows/build.yml) ile derlenip `SHA256SUMS.txt` ile yayınlanır.
+- **Çift Taraf `SHA-256`, `HDR1`/`HDR2` `.bin` Ayıklama & PC Ham `bdata` Yedeği:** Hem bilgisayarınızda hem modemde `SHA-256` doğrular; donanım `bdata` yazımından önce ham `/dev/mtd18` yedeğini `SHA-256` doğrulamasıyla bilgisayarınızdaki `Yedekler/` klasörüne indirir.
+- **0-Saniye `DOCKER-USER` + PPPoE + IPv6 Güvenli WAN Kalkanı & Flash Ömrü Koruması:** Eski 1 dakikalık `ssh_patch.sh` cron'u kaldırıldı (açılışta 1 kez çalışan `/etc/rc.local` kalıcılığı); `DOCKER-USER` zinciri `dockerd`'den önce boot anında oluşturulup hem fiziksel WAN (`eth4`) hem **`pppoe-wan`** için kilitlenir; özel `AX9000_WAN6_IN`/`FWD` zincirleri ICMPv6 (NDP/RA) ve DHCPv6'yı bozmadan istenmeyen IPv6 WAN trafiğini keser ve `/etc/config/firewall` içine `family='any'` ile bağlanır; `mi_docker` yaması alt dosya temizliklerini bozmadan yalnızca kök USB silme komutunu engeller.
+- **Şeffaf `.exe` Derleme & Güvenli Reboot:** Git deposunda kapalı `.exe` veya ROM dosyası tutulmaz; Windows `.exe` doğrudan [GitHub Actions](.github/workflows/build.yml) ile derlenip `SHA256SUMS.txt` ile yayınlanır; reboot anında erken kopan SSH oturumları hataya düşmeden güvenle beklenir.
 
 ---
 
@@ -194,7 +194,7 @@ Bu adım modeminizi yazılım + donanım olarak **%100 Saf Çin (CN)** hâline g
 2. Araç saniyeler içinde şu 4 korumayı ve performans ayarını kalıcı olarak kurar:
    - **Xiaomi `mi_docker` USB Silme (Wipe) Koruması:** Harici USB 3.0 SSD taktığınızda kablo/reboot hatasında Xiaomi'nin tüm diskinizi silen bug'ını (`.bak_orig` yedekli, alt dosya temizliklerini bozmadan) engeller.
    - **USB 3.0 SSD & 4 MB TCP Ağ Turbo:** Disk kopmalarını önleyen kuyruk ayarları (`noop`/`none`, `max_sectors_kb=32`, `nr_requests=8`), RAM koruması ve 4 MB TCP tamponları `/etc/rc.local` içine yazılır.
-   - **Kalıcı IPv4 `DOCKER-USER` + IPv6 WAN Güvenlik Kalkanı:** `/etc/firewall.user` + `/etc/config/firewall` (`config include 'user'`) üzerinden yeniden başlatmalarda bile düşmeyen WAN kalkanı kurulur.
+   - **Kalıcı 0-Saniye IPv4 `DOCKER-USER` + PPPoE + IPv6 Güvenli WAN Kalkanı:** `/etc/firewall.user` + `/etc/config/firewall` (`family='any'`) üzerinden boot anında `dockerd`'den önce hazır olan, hem fiziksel WAN (`eth4`) hem `pppoe-wan` arayüzünü koruyan ve ICMPv6/DHCPv6'yı bozmayan kalkan kurulur.
    - Gereksiz Çin `baidupan` arka plan servisi kapatılır.
 
 ---
@@ -221,11 +221,11 @@ Bu adım modeminizi yazılım + donanım olarak **%100 Saf Çin (CN)** hâline g
 
 ### 5. Eski `v1.0` / `v2.0` Kullanıcıları Ne Yapmalı?
 
-Daha önce `v1.0` veya `v2.0` ile Çin `1.0.140` sürümüne zaten geçmişseniz **`[1]` adımını tekrar çalıştırmanıza GEREK YOKTUR!**
+Daha önce Çin `1.0.140` sürümüne zaten geçmişseniz **`[1]` adımını tekrar çalıştırmanıza GEREK YOKTUR!**
 Yalnızca yeni **`v2.1`** aracını çalıştırıp sırayla:
-1. **`[2]`** (güçlü SSH şifresi + şifresiz Telnet kapatma + eski 1 dakikalık cron temizliği),
-2. **`[4]`** (kalıcı `/etc/config/firewall` IPv4/IPv6 WAN kalkanı + temiz `mi_docker` yaması),
-3. **`[5]`** (son kontrol) adımlarını 1 kez uygulamanız yeterlidir.
+1. **`[2]`** *(güçlü SSH şifresi + şifresiz Telnet kapatma + eski 1 dakikalık cron temizliği)*,
+2. **`[4]`** *(0-saniye `DOCKER-USER` + `pppoe-wan` + ICMPv6/DHCPv6 güvenli IPv6 WAN kalkanı + güncel `mi_docker` yaması)*,
+3. **`[5]`** *(son kontrol)* adımlarını 1 kez uygulamanız yeterlidir.
 
 ---
 
@@ -307,13 +307,13 @@ Global / EU AX9000 routers ship with heavily capped Wi-Fi transmit power, no bui
 
 ### 2. What's New & Fixed in `v2.1` (Compared to `v2.0`)
 
-Tested directly on live **AX9000 (`RA70`)** hardware to eliminate every edge-case bug from `v2.0`:
+Audited directly against live **AX9000 (`RA70`)** hardware and stock `1.0.140` preinit/firewall scripts:
 - **Encrypted SSH Compatible with AX9000 Dropbear `v2017.75`:** Uses encrypted SSH instead of plaintext Telnet; pins `paramiko>=3.4.0,<4.0.0` because AX9000's built-in Dropbear only supports `ssh-rsa` (removed in Paramiko 4+/5+).
-- **Zero-Lockout Spotless `/data/etc` Preparation:** Mounts the freshly flashed `1.0.140` `ubi_rootfs` read-only via `ubiblock` to build a clean CN `/data/etc` + `/data/ini` (eliminating leftover Global `dnsmasq` crash loops), archives your old Global config to the official dual-boot path `/data/etc_bak`, patches `1.0.140`'s `CHANNEL='release'` Dropbear gate, and **preserves your existing root SSH password**. On first boot into `1.0.140`, **Telnet is OFF and encrypted SSH is already ON**.
+- **Zero-Lockout, Zero `cfg_bak` Overwrite & Spotless `/data/etc` Preparation:** Mounts the freshly flashed `1.0.140` `ubi_rootfs` read-only via `ubiblock` to build a clean CN `/data/etc` + `/data/ini`, writes `INITTED='NO'` + `PRIVACY='1'` into `/data/etc/config/xiaoqiang` (`>=3` lines so `90_mount_bind_etc` never overwrites clean configs from old Global `mtd23/cfg_bak`), clears `flag_init_root_pwd`, archives your old Global config to `/data/etc_bak`, patches Dropbear's `CHANNEL='release'` gate, and **preserves your existing root SSH password**. On first boot into `1.0.140`, **Telnet is OFF and encrypted SSH is already ON**.
 - **Real Hardware NAND Read-Back (`ubinfo -a`):** Verifies both `kernel` and `ubi_rootfs` volumes via `ubiattach` + `ubinfo -a /dev/ubi2` before switching the active boot slot.
-- **Double-Sided `SHA-256` & PC Raw `bdata` Backup:** Verifies firmware `SHA-256` on both your PC and the router; downloads a `SHA-256`-verified raw `/dev/mtd18` (`bdata`) binary backup to `Yedekler/` on your PC before touching hardware `bdata`.
-- **Persistent IPv4/IPv6 WAN Shield & Zero Flash-Wear Cron:** Removes the legacy 1-minute `ssh_patch.sh` cron (replaced with boot-only `/etc/rc.local`), registers `/etc/firewall.user` permanently in `/etc/config/firewall` (`fw3 reload`), and patches only exact root `rm -rf $MI_DOCKER_PATH` wipe lines without breaking sub-path cleanup commands.
-- **Transparent `.exe` Builds:** No opaque `.exe` or copyrighted ROMs are stored in Git; the Windows `.exe` is built publicly by [GitHub Actions](.github/workflows/build.yml) and published with `SHA256SUMS.txt`.
+- **Double-Sided `SHA-256`, `HDR1`/`HDR2` `.bin` Extraction & PC Raw `bdata` Backup:** Verifies firmware `SHA-256` on both your PC and the router; downloads a `SHA-256`-verified raw `/dev/mtd18` (`bdata`) binary backup to `Yedekler/` on your PC before touching hardware `bdata`.
+- **Zero-Window `DOCKER-USER` + PPPoE + IPv6-Safe WAN Shield & Zero Flash-Wear Cron:** Removes the legacy 1-minute `ssh_patch.sh` cron (boot-only `/etc/rc.local`); pre-creates `DOCKER-USER` at firewall boot before `dockerd` starts for both physical WAN (`eth4`) and **`pppoe-wan`**; uses dedicated `AX9000_WAN6_IN`/`FWD` chains that drop unsolicited IPv6 WAN traffic while keeping ICMPv6 (NDP/RA) and DHCPv6 intact; registers `/etc/firewall.user` with `family='any'`; patches only exact root `rm -rf $MI_DOCKER_PATH` lines without breaking sub-path cleanups.
+- **Transparent `.exe` Builds & Safe Reboot Handling:** No opaque `.exe` or copyrighted ROMs in Git; Windows `.exe` is built publicly by [GitHub Actions](.github/workflows/build.yml) with `SHA256SUMS.txt`, and abrupt Dropbear disconnect on reboot is handled gracefully.
 
 ---
 
@@ -328,7 +328,7 @@ Make sure you have these 4 things ready:
    - **Easiest (Ready-to-Run `.exe` — No Python needed):** Download `AX9000_Cin_Dev_Gecis_Araci.exe` (and `SHA256SUMS.txt`) from [Releases](https://github.com/Leekin2/AX9000-China-Dev/releases).
    - **Alternative (Python source):** See Step 2 — Option B below.
 3. **Official Xiaomi AX9000 China Developer `1.0.140` Firmware** *(you only need ONE of these two)*:
-   - **`miwifi_ra70_all_develop_1.0.140.bin`** *(official Xiaomi `HDR1` firmware image — the tool automatically extracts `root.ubi` and verifies its SHA-256)*, **OR**
+   - **`miwifi_ra70_all_develop_1.0.140.bin`** *(official Xiaomi `HDR1`/`HDR2` firmware image — the tool automatically extracts `root.ubi` and verifies its SHA-256)*, **OR**
    - **`root_1.0.140.ubi`** *(raw UBI payload)*
      - **Expected Size:** `44,040,192` bytes
      - **Expected SHA-256:** `3fcb6f0c45c5a9fae4fc5ce3f9562a4d608c7b83d6d4ce05bbcfb9009d5ef81c`
@@ -461,7 +461,7 @@ This converts your router into a true 100% Pure CN unit, unlocks 30 dBm (1000 mW
 2. In seconds, the tool installs:
    - **Xiaomi `mi_docker` USB Wipe Fix:** Backs up (`.bak_orig`) and patches only exact root `rm -rf $MI_DOCKER_PATH` wipe lines so USB hiccups can never wipe your external SSD.
    - **USB 3.0 SSD Stability & 4 MB TCP Turbo:** Persists `noop`/`none`, `max_sectors_kb=32`, `nr_requests=8`, `vm.dirty_*`, and 4 MB TCP buffers in `/etc/rc.local`.
-   - **Persistent IPv4 `DOCKER-USER` + IPv6 WAN Shield:** Permanently wires `/etc/firewall.user` into `/etc/config/firewall` (`fw3 reload`) so protections survive every reboot, and disables unused `baidupan`.
+   - **Persistent Zero-Window IPv4 `DOCKER-USER` + PPPoE + IPv6-Safe WAN Shield:** Pre-creates `DOCKER-USER` before `dockerd` boots for both physical WAN (`eth4`) and `pppoe-wan`, protects IPv6 WAN without breaking ICMPv6/DHCPv6, wires `/etc/firewall.user` into `/etc/config/firewall` (`family='any'`), and disables unused `baidupan`.
 
 ---
 
@@ -477,8 +477,8 @@ This converts your router into a true 100% Pure CN unit, unlocks 30 dBm (1000 mW
 
 ### 5. Upgrading from Old `v1.0` / `v2.0`?
 
-If you already migrated to China `1.0.140` using `v1.0` or `v2.0`, **do NOT re-run `[1]`**.
-Simply launch `v2.1` and run **`[2]`** (strong SSH password + disable Telnet + clean old 1-min cron), **`[4]`** (persistent `/etc/config/firewall` IPv4/IPv6 WAN shield + exact `mi_docker` patch), and **`[5]`** (audit).
+If you already migrated to China `1.0.140`, **do NOT re-run `[1]`**.
+Simply launch `v2.1` and run **`[2]`** *(strong SSH password + disable Telnet + clean old 1-min cron)*, **`[4]`** *(zero-window `DOCKER-USER` + `pppoe-wan` + IPv6-safe WAN shield + exact `mi_docker` patch)*, and **`[5]`** *(audit)*.
 
 ---
 

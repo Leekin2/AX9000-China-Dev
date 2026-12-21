@@ -91,8 +91,9 @@ SSH aciyoruz:
    - NVRAM/BData metin yedekleri + ham bdata (.bin) yedegini SHA-256
      dogrulamasiyla PC'deki Yedekler\ klasorune kaydeder;
    - Yalnizca bos 2. yuvaya yazar, ubinfo -a ile geri okuyup dogrular;
-   - Temiz 1.0.140 /data/etc hazirlar (Global dnsmasq cokmesi sifir,
-     eski Global ayarlar /data/etc_bak'ta, root SSH sifreniz korunur);
+   - Temiz 1.0.140 /data/etc hazirlar (Global dnsmasq cokmesi ve
+     mtd23/cfg_bak geri yuklemesi sifir, eski Global ayarlar
+     /data/etc_bak'ta, root SSH sifreniz korunur);
    - Telnet kapali, SSH acik olarak 1.0.140 ile yeniden baslatir.
 6. 1-3 dk bekleyin (on LED sabit maviye doner).
 7. COK ONEMLI — TARAYICIDAN ILK KURULUMU YAPIN:
@@ -123,9 +124,9 @@ SSH aciyoruz:
 --- ADIM 6: MENUDE [4] — DOCKER WIPE KORUMASI, TURBO & WAN KALKANI ---
 1. Ana menude [4] secin, IP (Enter) ve YENI root SSH sifrenizi girin.
 2. mi_docker USB disk silme hatasi yamalanir (.bak_orig yedekli),
-   USB 3.0 SSD kararliligi + 4 MB TCP Turbo (/etc/rc.local) ve kalici
-   IPv4 DOCKER-USER + IPv6 WAN kalkani (/etc/firewall.user +
-   /etc/config/firewall) kurulur; gereksiz baidupan kapatilir.
+   USB 3.0 SSD kararliligi + 4 MB TCP Turbo (/etc/rc.local) ve 0-saniye
+   IPv4 DOCKER-USER + PPPoE + IPv6 (ICMPv6/DHCPv6 guvenli) WAN kalkani
+   (/etc/firewall.user + /etc/config/firewall) kurulur; baidupan kapatilir.
 
 --- ADIM 7: MENUDE [5] — SON KONTROL ---
 1. Ana menude [5] secin, IP (Enter) ve YENI root SSH sifrenizi girin.

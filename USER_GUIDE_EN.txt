@@ -28,7 +28,7 @@ protection without guesswork.
 
 3) Official Xiaomi AX9000 China Developer 1.0.140 Firmware (ONE ONLY):
    - miwifi_ra70_all_develop_1.0.140.bin
-     (Official Xiaomi HDR1 .bin — the tool auto-extracts & verifies root.ubi)
+     (Official Xiaomi HDR1/HDR2 .bin — auto-extracts & verifies root.ubi)
    OR
    - root_1.0.140.ubi
      * Expected Size  : 44,040,192 bytes
@@ -95,8 +95,9 @@ transparency, this tool contains NO exploit code. Use xmir-patcher once:
    - Flashes ONLY the idle rootfs slot and verifies kernel + ubi_rootfs
      via hardware read-back (ubiattach + ubinfo -a /dev/ubi2);
    - Builds a spotless 1.0.140 /data/etc (prevents Global dnsmasq crash
-     loops, archives old Global config to /data/etc_bak, patches
-     Dropbear's release gate, and preserves your root SSH password);
+     loops and mtd23/cfg_bak Global config restores, archives old Global
+     config to /data/etc_bak, patches Dropbear's release gate, and
+     preserves your root SSH password);
    - Reboots into 1.0.140 with Telnet OFF and encrypted SSH ON.
 6. Wait 1-3 minutes until the front LED turns steady blue.
 7. IMPORTANT — COMPLETE FIRST-TIME WEB SETUP:
@@ -128,8 +129,9 @@ transparency, this tool contains NO exploit code. Use xmir-patcher once:
 1. Choose [4], press Enter for IP, enter your NEW root SSH password.
 2. Patches exact mi_docker root wipe lines (.bak_orig backup kept),
    persists USB 3.0 SSD stability + 4 MB TCP Turbo (/etc/rc.local),
-   permanently binds IPv4 DOCKER-USER + IPv6 WAN shields in
-   /etc/firewall.user + /etc/config/firewall, and disables baidupan.
+   permanently binds zero-window IPv4 DOCKER-USER + PPPoE + IPv6-safe
+   WAN shields (/etc/firewall.user + /etc/config/firewall), and disables
+   baidupan.
 
 --- STEP 7: MENU [5] — FINAL VERIFICATION ---
 1. Choose [5], press Enter for IP, enter your NEW root SSH password.
