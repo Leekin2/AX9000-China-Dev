@@ -1,16 +1,24 @@
 import base64
+import contextlib
 import hashlib
+import io
 import os
 import re
 import struct
 import tempfile
 import unittest
+from unittest import mock
 import urllib.request
 
 import ax9000_flash_tool as tool
 
 
 class TestAx9000FlashToolV22(unittest.TestCase):
+    def setUp(self):
+        tool.set_language("tr")
+
+    def tearDown(self):
+        tool.set_language("tr")
     def test_validate_ipv4(self):
         self.assertTrue(tool.validate_ipv4("192.168.31.1"))
         self.assertTrue(tool.validate_ipv4("10.0.0.1"))
@@ -273,6 +281,150 @@ class TestAx9000FlashToolV22(unittest.TestCase):
         self.assertIn("ubidetach -d 2", src)
         self.assertIn("ubinfo -a /dev/ubi2", src)
         self.assertIn("api/xqsystem/init_info", src)
+
+    def test_choose_language_handles_valid_empty_and_invalid_inputs(self):
+        # Bos ve gecersiz girislerden sonra 2 -> English (EN)
+        buf = io.StringIO()
+        with mock.patch("builtins.input", side_effect=["", "xyz", "3", "2"]), contextlib.redirect_stdout(buf):
+            selected = tool.choose_language()
+        out = buf.getvalue()
+        self.assertEqual(selected, "en")
+        self.assertEqual(tool.LANG, "en")
+        self.assertIn("[1] Turkce (TR)", out)
+        self.assertIn("[2] English (EN)", out)
+        self.assertIn("Invalid choice", out)
+
+        # 1 -> Turkce (TR)
+        buf2 = io.StringIO()
+        with mock.patch("builtins.input", side_effect=["1"]), contextlib.redirect_stdout(buf2):
+            selected2 = tool.choose_language()
+        self.assertEqual(selected2, "tr")
+        self.assertEqual(tool.LANG, "tr")
+
+        # "en" ve "tr" kisa kodlari da kabul edilmeli
+        with mock.patch("builtins.input", side_effect=["en"]), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(tool.choose_language(), "en")
+        with mock.patch("builtins.input", side_effect=["tr"]), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(tool.choose_language(), "tr")
+
+    def test_main_menu_language_selection_and_option_9_switch(self):
+        # Baslangicta 1 (TR) -> menude [9] -> 2 (EN) -> menude 0 (Exit)
+        buf = io.StringIO()
+        with mock.patch("builtins.input", side_effect=["1", "9", "2", "0"]), contextlib.redirect_stdout(buf):
+            tool.main()
+        out = buf.getvalue()
+        self.assertEqual(tool.LANG, "en")
+        self.assertIn("[9] Dil Degistir (TR/EN)", out)
+        self.assertIn("[9] Change Language (TR/EN)", out)
+        self.assertIn("Exiting...", out)
+
+    def test_english_ui_has_no_stray_turkish_strings(self):
+        tool.set_language("en")
+        buf = io.StringIO()
+
+        class FakeRouterInfo:
+            def __init__(self, ip="192.168.31.1"):
+                self.info = {
+                    "hardware": "RA70",
+                    "rom_version": "1.0.140",
+                    "countrycode": "CN",
+                    "language": "Bilinmiyor",
+                }
+
+            def detect(self, timeout=4):
+                return True
+
+        class FakeDiagSSH:
+            def exec_cmd(self, cmd, timeout=8):
+                return (
+                    "ATF=1\nBOOT_WAIT=on\nTELNET_EN=0\nBDATA_CC=CN\n"
+                    "API=api.miwifi.com\nRMEM=4194304\n"
+                    "FW_INC=/etc/firewall.user\nTURBO=AKTIF\n"
+                    "WIPE_GUARD=AKTIF\nLEGACY_CRON=YOK\n"
+                ), 0
+
+            def close(self):
+                pass
+
+        with contextlib.redirect_stdout(buf):
+            # 1) Ana menu (EN secilip cikis)
+            with mock.patch("builtins.input", side_effect=["0"]):
+                tool.main(prompt_lang=False)
+            # 2) Mi Home ipuclari
+            tool.print_mihome_tips()
+            # 3) Durum & derin SSH kontrolu
+            with mock.patch.object(tool, "XiaomiRouterInfo", FakeRouterInfo), \
+                 mock.patch.object(tool, "test_port", side_effect=[True, True, False]), \
+                 mock.patch.object(tool, "connect_ssh_session", return_value=(FakeDiagSSH(), None)):
+                tool.do_check_info("192.168.31.1", "StrongPass#2026")
+            # 4) Gecersiz IP, zayif sifre ve eksik imaj hata mesajlari
+            tool.do_check_info("999.999.999.999")
+            ok_p, msg_p = tool.validate_strong_password("123")
+            self.assertFalse(ok_p)
+            print(msg_p)
+            _, _, err_ubi = tool.prepare_verified_ubi(search_dirs=[tempfile.gettempdir()])
+            if err_ubi:
+                print(err_ubi)
+            with mock.patch.object(tool, "test_port", return_value=False):
+                _, ssh_err = tool.connect_ssh_session("192.168.31.1", "x")
+                print(ssh_err)
+
+        # ANSI renk kodlarini temizle
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", buf.getvalue())
+        self.assertIn("ROUTER STATUS AND SECURITY CHECK", plain)
+        self.assertIn("ACTIVE", plain)
+        self.assertIn("NONE (Clean)", plain)
+        self.assertIn("Unknown", plain)
+        self.assertIn("CLOSED (Safe)", plain)
+        self.assertIn("Change Language (TR/EN)", plain)
+
+        forbidden_tr = (
+            "Lutfen",
+            "Modem",
+            "Sifre",
+            "Gecersiz",
+            "Bilinmiyor",
+            "ACIK",
+            "KAPALI",
+            "AKTIF",
+            "PASIF",
+            "YOK",
+            "VAR",
+            "Yukselt",
+            "Cikis",
+            "Dil Degistir",
+            "Bolge",
+            "Yazilim",
+            "Guvenlik",
+            "Kapatma",
+            "Kalici",
+            "HATA",
+        )
+        for token in forbidden_tr:
+            self.assertNotRegex(
+                plain,
+                rf"\b{re.escape(token)}\b",
+                f"EN UI ciktisinda Turkce ifade kalmis: {token!r}",
+            )
+
+    def test_router_shell_builders_are_byte_identical_across_languages(self):
+        tool.set_language("tr")
+        tr_outputs = {
+            "ssh_block": tool.build_ssh_persist_block(),
+            "ssh_rc": tool.build_ssh_persist_rc_local_cmd(),
+            "clean_etc": tool.build_prepare_clean_etc_cmd(1, 0, 1),
+            "mi_docker": tool.build_mi_docker_patch_cmd(),
+            "firewall": tool.build_docker_firewall_cmd(),
+        }
+        tool.set_language("en")
+        en_outputs = {
+            "ssh_block": tool.build_ssh_persist_block(),
+            "ssh_rc": tool.build_ssh_persist_rc_local_cmd(),
+            "clean_etc": tool.build_prepare_clean_etc_cmd(1, 0, 1),
+            "mi_docker": tool.build_mi_docker_patch_cmd(),
+            "firewall": tool.build_docker_firewall_cmd(),
+        }
+        self.assertEqual(tr_outputs, en_outputs)
 
 
 if __name__ == "__main__":

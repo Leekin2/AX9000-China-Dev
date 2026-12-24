@@ -78,7 +78,9 @@ transparency, this tool contains NO exploit code. Use xmir-patcher once:
 2. If Windows SmartScreen pops up (normal for unsigned open-source EXE),
    click "More info" -> "Run anyway". You can verify the EXE hash
    against SHA256SUMS.txt using PowerShell Get-FileHash.
-3. TIP: When entering passwords in the console, characters are hidden
+3. On the startup language screen, choose [1] Turkce (TR) or
+   [2] English (EN) (you can switch anytime via [9] in the main menu).
+4. TIP: When entering passwords in the console, characters are hidden
    (not even * appears). That is normal — just type and press Enter!
 
 --- STEP 3: MENU [1] — FLASH CHINA DEVELOPER 1.0.140 ---

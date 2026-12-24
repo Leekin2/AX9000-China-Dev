@@ -32,6 +32,7 @@ Avrupa / Türkiye (Global) AX9000 modemler fabrikasyon olarak düşük Wi-Fi sin
 ### 2. `v2.2` Sürümü Neden Önemli? (`v2.0` / `v2.1`'den Farkları)
 
 Bu sürüm hem gerçek **AX9000 (`RA70`)** donanımında hem de **bağımsız bir topluluk kullanıcısının sıfır kutudan çıkan stok Global AX9000 cihazında** sıfır brick ve sıfır kilitlenmeyle bizzat kurularak doğrulanmıştır:
+- **Açılışta Çift Dil Seçimi (`TR / EN`):** Program ilk açıldığında **`[1] Turkce (TR)` / `[2] English (EN)`** dil seçim ekranı gelir; tüm menüler, uyarılar, doğrulamalar ve durum çıktıları seçilen dilde gösterilir. Ana menüdeki **`[9]`** seçeneğiyle istediğiniz zaman dil değiştirebilirsiniz (router'a gönderilen tüm komutlar birebir aynıdır).
 - **Şifreli SSH (Dropbear `v2017.75` Uyumlu):** Telnet yerine şifreli SSH kullanır; AX9000'in gömülü Dropbear sunucusu sadece `ssh-rsa` desteklediği için `paramiko>=3.4.0,<4.0.0` sabitlenmiştir.
 - **Sıfır Kilitlenme, Sıfır `cfg_bak` Geri Yükleme & Sıfırdan Temiz İlk Kurulum Sihirbazı (`v2.2`):** Yeni yazdığı `1.0.140` rootfs bölümünü salt-okunur bağlayarak tertemiz Çin `/data/etc` + `/data/ini` hazırlar, `90_mount_bind_etc` (`mtd23/cfg_bak`) mekanizmasının eski Global ayarları geri yapıştırmasını engellerken `INITTED` anahtarını temiz bırakır (`XQSysUtil.getInitInfo()=false`, böylece tarayıcıda **sıfırdan temiz Çin ilk kurulum sihirbazı** açılır, eski şifre sormaz), `flag_init_root_pwd` kilidini temizler, eski Global ayarları `/data/etc_bak` altında saklar, `1.0.140`'ın `CHANNEL='release'` Dropbear kilidini yamar ve **mevcut root SSH şifrenizi korur**. Cihaz `1.0.140` ile açıldığında **Telnet kapalı, Şifreli SSH ilk saniyeden açık** gelir.
 - **Gerçek Donanım Geri Okuması (`ubinfo -a` + `ubidetach -d 2`):** Flash sonrasında `ubidetach -d 2` + `ubiattach` + `ubinfo -a /dev/ubi2` ile `kernel` ve `ubi_rootfs` hacimlerini bizzat doğrulamadan açılış yuvasını kesinlikle değiştirmez.
@@ -114,6 +115,7 @@ C:\AX9000\
 - **Seçenek A — Hazır `.exe` ile Çalıştırma (Önerilen, En Kolay):**
   1. `AX9000_Cin_Dev_Gecis_Araci.exe` dosyasına **normal çift tıklayın** *(Yönetici olarak çalıştırmanız gerekmez)*.
   2. Windows SmartScreen *"Windows bilgisayarınızı korudu"* derse (açık kaynak kod imzasız olduğu için normaldir): **`Ek bilgi`** → **`Yine de çalıştır`** tıklayın.
+  3. İlk açılan dil seçim ekranında **`1`** (`Turkce (TR)`) veya **`2`** (`English (EN)`) yazıp **Enter**'a basın *(sonradan ana menüdeki `[9]` ile değiştirilebilir)*.
 - **Seçenek B — Python Kaynak Kodundan Çalıştırma:**
   ```bash
   git clone https://github.com/Leekin2/AX9000-China-Dev.git
@@ -308,6 +310,7 @@ Global / EU AX9000 routers ship with heavily capped Wi-Fi transmit power, no bui
 ### 2. What's New & Fixed in `v2.2` (Compared to `v2.0` / `v2.1`)
 
 Audited against live **AX9000 (`RA70`)** hardware and **independently verified on a brand-new stock Global AX9000 by a community tester** with zero brick and zero lockout:
+- **Bilingual Startup Language Selector (`TR / EN`):** Prompts **`[1] Turkce (TR)` / `[2] English (EN)`** on launch; all menus, prompts, warnings, errors, and status output switch to the chosen language. Press **`[9]`** in the main menu to switch language anytime (router shell commands remain byte-for-byte identical).
 - **Encrypted SSH Compatible with AX9000 Dropbear `v2017.75`:** Uses encrypted SSH instead of plaintext Telnet; pins `paramiko>=3.4.0,<4.0.0` because AX9000's built-in Dropbear only supports `ssh-rsa` (removed in Paramiko 4+/5+).
 - **Zero-Lockout, Zero `cfg_bak` Overwrite & Clean First-Boot Setup Wizard (`v2.2`):** Mounts the freshly flashed `1.0.140` `ubi_rootfs` read-only via `ubiblock` to build a clean CN `/data/etc` + `/data/ini`, keeps `xiaoqiang` at `>=3` lines without setting `INITTED` (so `90_mount_bind_etc` never overwrites clean configs from old Global `mtd23/cfg_bak` AND `XQSysUtil.getInitInfo()` stays `false` for a **fresh out-of-box Chinese setup wizard**), clears `flag_init_root_pwd`, archives your old Global config to `/data/etc_bak`, patches Dropbear's `CHANNEL='release'` gate, and **preserves your existing root SSH password**. On first boot into `1.0.140`, **Telnet is OFF and encrypted SSH is already ON**.
 - **Real Hardware NAND Read-Back (`ubinfo -a` + `ubidetach -d 2`):** Clears any stale `ubi2` handle and verifies both `kernel` and `ubi_rootfs` volumes via `ubiattach` + `ubinfo -a /dev/ubi2` before switching the active boot slot.
@@ -388,6 +391,7 @@ C:\AX9000\
 - **Option A — Run Ready-Made `.exe` (Recommended, Easiest):**
   1. **Double-click** `AX9000_Cin_Dev_Gecis_Araci.exe` *(no Administrator elevation required)*.
   2. If Windows SmartScreen says *"Windows protected your PC"* (normal for unsigned open-source `.exe` files), click **`More info`** → **`Run anyway`**.
+  3. On the startup language screen, type **`2`** (`English (EN)`) or **`1`** (`Turkce (TR)`) and press **Enter** *(you can switch anytime via `[9]` in the main menu)*.
 - **Option B — Run from Python Source:**
   ```bash
   git clone https://github.com/Leekin2/AX9000-China-Dev.git
@@ -398,15 +402,15 @@ C:\AX9000\
   ```
   > **Note:** `requirements.txt` intentionally pins **`paramiko>=3.4.0,<4.0.0`** because AX9000's built-in Dropbear `v2017.75` only supports `ssh-rsa` (removed in Paramiko 4.0+/5.0+).
 
-> **Important Terminal Note:** When prompted for **`Modem Root SSH Sifresi:`**, nothing (not even `*`) appears as you type. That is normal terminal password hiding — just type your password accurately and press **Enter**!
+> **Important Terminal Note:** When prompted for **`Router Root SSH Password:`** (or `Modem Root SSH Sifresi:` in TR), nothing (not even `*`) appears as you type. That is normal terminal password hiding — just type your password accurately and press **Enter**!
 
 ---
 
 #### STEP 3 — Menu `[1]`: Flash China Developer `1.0.140 Dev`
 
 1. Type **`1`** and press **Enter**.
-2. At `Modem IP adresi [Varsayilan: 192.168.31.1]:`, just press **Enter** if your router is at `192.168.31.1`.
-3. At `Modem Root SSH Sifresi:`, enter the `root` SSH password from Step 1 (usually `root`) and press **Enter**.
+2. At `Router IP address [Default: 192.168.31.1]:`, just press **Enter** if your router is at `192.168.31.1`.
+3. At `Router Root SSH Password:`, enter the `root` SSH password from Step 1 (usually `root`) and press **Enter**.
 4. The tool verifies your `.bin`/`.ubi` size (`44,040,192` bytes) and `SHA-256`.
 5. At the confirmation prompt, type **`Y`** (or `E`) and press **Enter**.
 6. *If Windows Firewall pops up asking to allow access on your **Private Network**, click **`Allow access`** — the tool opens a temporary local HTTP server ONLY on your PC's LAN IP (`port 8998`) so the router can pull the 44 MB firmware file.*
@@ -444,7 +448,7 @@ This converts your router into a true 100% Pure CN unit, unlocks 30 dBm (1000 mW
 1. Type **`3`** and press **Enter** → press **Enter** for IP → enter your **new strong Root SSH password**.
 2. The tool cleans all leftover EU/RU cloud endpoints (`api.miwifi.com`), resets stuck `/etc/config/bind`, enables `PRIVACY='1'`, and sets all 4 Wi-Fi radios to `CN` + `max`.
 3. It downloads and `SHA-256`-verifies your raw `bdata` backup to `Yedekler/` *(aborts automatically if verification fails)*.
-4. When asked *"Donanim bdata bolumunu kalici CountryCode=CN yapmak istiyor musunuz? [E/H]:"*, type **`Y`** (or `E`) and press **Enter**.
+4. When asked *"Do you want to set hardware bdata permanently to CountryCode=CN? [Y/N]:"*, type **`Y`** (or `E`) and press **Enter**.
 5. The router will **reboot twice automatically** (~2 minutes total — do not unplug power or Ethernet!).
 
 ##### Xiaomi Home (Mi Home) Pairing Checklist
@@ -469,7 +473,7 @@ This converts your router into a true 100% Pure CN unit, unlocks 30 dBm (1000 mW
 
 1. Type **`5`** and press **Enter** → press **Enter** for IP → enter your **new strong Root SSH password**.
 2. Confirm every diagnostic line is **GREEN**:
-   - Hardware `RA70`, Firmware `1.0.140`, Region `CN`, SSH `22` OPEN, Telnet `23` CLOSED, `atf=1 | boot_wait=on`, Hardware `bdata CountryCode=CN`, `api.miwifi.com`, Turbo `AKTIF (4194304)`, Docker Wipe Guard `AKTIF`, Firewall Include `/etc/firewall.user`, Legacy 1-min Cron `YOK (Temiz)`.
+   - Hardware `RA70`, Firmware `1.0.140`, Region `CN`, SSH `22` OPEN, Telnet `23` CLOSED, `atf=1 | boot_wait=on`, Hardware `bdata CountryCode=CN`, `api.miwifi.com`, Turbo `ACTIVE (4194304)`, Docker Wipe Guard `ACTIVE`, Firewall Include `/etc/firewall.user`, Legacy 1-min Cron `NONE (Clean)`.
 
 **Done! Your brand-new Global AX9000 is now a hardened, full-power Pure CN `1.0.140 Dev` router.**
 

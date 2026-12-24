@@ -76,7 +76,9 @@ SSH aciyoruz:
    tiklayin (Yonetici yetkisi gerekmez).
 2. Windows SmartScreen uyari verirse "Ek bilgi" -> "Yine de calistir"
    tiklayin (isterseniz SHA256SUMS.txt ile dogrulayabilirsiniz).
-3. NOT: Terminalde sifre yazarken ekranda harf/yildiz GORUNMEZ. Bu
+3. Acilan dil secim ekraninda [1] Turkce (TR) veya [2] English (EN)
+   secin (ana menudeki [9] ile istediginiz zaman degistirebilirsiniz).
+4. NOT: Terminalde sifre yazarken ekranda harf/yildiz GORUNMEZ. Bu
    normal guvenlik davranisidir; sifreyi yazip Enter'a basin!
 
 --- ADIM 3: MENUDE [1] — CIN GELISTIRICI 1.0.140 GECISI ---
