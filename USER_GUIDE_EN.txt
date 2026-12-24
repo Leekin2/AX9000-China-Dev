@@ -1,5 +1,5 @@
 ========================================================================
-  XIAOMI AX9000 (RA70) GLOBAL -> CHINA DEVELOPER (1.0.140) TOOL v2.1
+  XIAOMI AX9000 (RA70) GLOBAL -> CHINA DEVELOPER (1.0.140) TOOL v2.2
                  ZERO-TO-HERO STEP-BY-STEP USER GUIDE (EN)
 ========================================================================
 
@@ -17,7 +17,7 @@ protection without guesswork.
    - Temporarily turn OFF any VPN / WARP / Tailscale on your PC.
    - NEVER unplug router power during flashing or reboots.
 
-2) This Tool (v2.1):
+2) This Tool (v2.2):
    - EASIEST (No Python required): Download "AX9000_Cin_Dev_Gecis_Araci.exe"
      (and SHA256SUMS.txt) from GitHub Releases.
    - ALTERNATIVE (Run from Python source):
@@ -72,7 +72,7 @@ transparency, this tool contains NO exploit code. Use xmir-patcher once:
 5. Note the root SSH password printed on screen (usually "root" on
    AX9000), then close xmir-patcher.
 
---- STEP 2: LAUNCH THE v2.1 TOOL ---
+--- STEP 2: LAUNCH THE v2.2 TOOL ---
 1. Double-click C:\AX9000\AX9000_Cin_Dev_Gecis_Araci.exe (no Admin
    rights needed).
 2. If Windows SmartScreen pops up (normal for unsigned open-source EXE),
@@ -101,7 +101,9 @@ transparency, this tool contains NO exploit code. Use xmir-patcher once:
    - Reboots into 1.0.140 with Telnet OFF and encrypted SSH ON.
 6. Wait 1-3 minutes until the front LED turns steady blue.
 7. IMPORTANT — COMPLETE FIRST-TIME WEB SETUP:
-   - Open http://192.168.31.1 in Chrome/Edge.
+   - Open http://192.168.31.1 in an incognito/private Chrome/Edge tab
+     (if a cached tab asks for a password, the stock default is
+     lowercase "admin"; do NOT press the hardware Reset button!).
    - Right-click anywhere -> "Translate to English".
    - Set your Wi-Fi name and new Web Admin Password (~30 seconds).
 
@@ -140,10 +142,10 @@ transparency, this tool contains NO exploit code. Use xmir-patcher once:
    Legacy 1-min Cron=NONE). All done!
 
 ========================================================================
-3. UPGRADING FROM OLD v1.0 / v2.0?
+3. UPGRADING FROM OLD v1.0 / v2.0 / v2.1?
 ========================================================================
 Do NOT re-run [1] if you are already on China 1.0.140!
-Just run [2], [4], and [5] once with v2.1.
+Just run [2] (for v1/v2.0), [4], and [5] once with v2.2.
 
 ========================================================================
 4. SAFETY, ROLLBACK & OFFICIAL TFTP RECOVERY

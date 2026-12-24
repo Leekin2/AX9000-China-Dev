@@ -1,4 +1,4 @@
-# Xiaomi AX9000 (RA70) Global → China Developer 1.0.140 Geçiş & Güvenlik Aracı (v2.1)
+# Xiaomi AX9000 (RA70) Global → China Developer 1.0.140 Geçiş & Güvenlik Aracı (v2.2)
 
 ### Sıfır Kutudan Çıkan Stok Global AX9000 İçin A'dan Z'ye Kurulum, Saf CN + Xiaomi Home Onarımı, Kalıcı Donanım `bdata` (`EU → CN`) ve 7/24 Docker/WAN Kalkanı
 
@@ -17,7 +17,7 @@
 
 Avrupa / Türkiye (Global) AX9000 modemler fabrikasyon olarak düşük Wi-Fi sinyal gücüne kısıtlıdır, yerleşik Docker içermez ve SSH kilitlidir. Çin Geliştirici **`1.0.140 Dev`** sürümüne geçip bu araçla yapılandırdığınızda cihazın gerçek Qualcomm donanım gücü tamamen açılır:
 
-| Özellik | Stok Global / Avrupa ROM (`3.0.40_INT`) | Çin Geliştirici (`1.0.140 Dev` + `v2.1`) |
+| Özellik | Stok Global / Avrupa ROM (`3.0.40_INT`) | Çin Geliştirici (`1.0.140 Dev` + `v2.2`) |
 | :--- | :--- | :--- |
 | **Wi-Fi Sinyal Gücü (TX)** | AB / ETSI kısıtlı (~20–23 dBm) | Tam donanım gücü **30 dBm (1000 mW)** (`CountryCode=CN`) |
 | **5.2 GHz (5G Game, Kanal 36–64)** | Kısıtlı güç / kanal | Tam **160 MHz** kanal genişliği (**4804 Mbps**) |
@@ -29,13 +29,13 @@ Avrupa / Türkiye (Global) AX9000 modemler fabrikasyon olarak düşük Wi-Fi sin
 
 ---
 
-### 2. `v2.1` Sürümü Neden Önemli? (`v2.0`'dan Farkları)
+### 2. `v2.2` Sürümü Neden Önemli? (`v2.0` / `v2.1`'den Farkları)
 
-Bu sürüm gerçek **AX9000 (`RA70`)** donanımı ve stok `1.0.140` preinit/firewall betikleri üzerinde baştan aşağı doğrulanarak hazırlanmıştır:
+Bu sürüm hem gerçek **AX9000 (`RA70`)** donanımında hem de **bağımsız bir topluluk kullanıcısının sıfır kutudan çıkan stok Global AX9000 cihazında** sıfır brick ve sıfır kilitlenmeyle bizzat kurularak doğrulanmıştır:
 - **Şifreli SSH (Dropbear `v2017.75` Uyumlu):** Telnet yerine şifreli SSH kullanır; AX9000'in gömülü Dropbear sunucusu sadece `ssh-rsa` desteklediği için `paramiko>=3.4.0,<4.0.0` sabitlenmiştir.
-- **Sıfır Kilitlenme, Sıfır `cfg_bak` Geri Yükleme & Sıfır Global `dnsmasq` Çökmesi:** Yeni yazdığı `1.0.140` rootfs bölümünü salt-okunur bağlayarak tertemiz Çin `/data/etc` + `/data/ini` hazırlar, `90_mount_bind_etc` (`mtd23/cfg_bak`) mekanizmasının eski Global ayarları geri yapıştırmasını engellemek için `/data/etc/config/xiaoqiang` içine temiz `INITTED='NO'` + `PRIVACY='1'` yazar, `flag_init_root_pwd` kilidini temizler, eski Global ayarları `/data/etc_bak` altında saklar, `1.0.140`'ın `CHANNEL='release'` Dropbear kilidini yamar ve **mevcut root SSH şifrenizi korur**. Cihaz `1.0.140` ile açıldığında **Telnet kapalı, Şifreli SSH ilk saniyeden açık** gelir.
-- **Gerçek Donanım Geri Okuması (`ubinfo -a`):** Flash sonrasında `ubiattach` + `ubinfo -a /dev/ubi2` ile `kernel` ve `ubi_rootfs` hacimlerini bizzat doğrulamadan açılış yuvasını kesinlikle değiştirmez.
-- **Çift Taraf `SHA-256`, `HDR1`/`HDR2` `.bin` Ayıklama & PC Ham `bdata` Yedeği:** Hem bilgisayarınızda hem modemde `SHA-256` doğrular; donanım `bdata` yazımından önce ham `/dev/mtd18` yedeğini `SHA-256` doğrulamasıyla bilgisayarınızdaki `Yedekler/` klasörüne indirir.
+- **Sıfır Kilitlenme, Sıfır `cfg_bak` Geri Yükleme & Sıfırdan Temiz İlk Kurulum Sihirbazı (`v2.2`):** Yeni yazdığı `1.0.140` rootfs bölümünü salt-okunur bağlayarak tertemiz Çin `/data/etc` + `/data/ini` hazırlar, `90_mount_bind_etc` (`mtd23/cfg_bak`) mekanizmasının eski Global ayarları geri yapıştırmasını engellerken `INITTED` anahtarını temiz bırakır (`XQSysUtil.getInitInfo()=false`, böylece tarayıcıda **sıfırdan temiz Çin ilk kurulum sihirbazı** açılır, eski şifre sormaz), `flag_init_root_pwd` kilidini temizler, eski Global ayarları `/data/etc_bak` altında saklar, `1.0.140`'ın `CHANNEL='release'` Dropbear kilidini yamar ve **mevcut root SSH şifrenizi korur**. Cihaz `1.0.140` ile açıldığında **Telnet kapalı, Şifreli SSH ilk saniyeden açık** gelir.
+- **Gerçek Donanım Geri Okuması (`ubinfo -a` + `ubidetach -d 2`):** Flash sonrasında `ubidetach -d 2` + `ubiattach` + `ubinfo -a /dev/ubi2` ile `kernel` ve `ubi_rootfs` hacimlerini bizzat doğrulamadan açılış yuvasını kesinlikle değiştirmez.
+- **Otomatik Yedek Port & Çift Taraf `SHA-256` & `HDR1`/`HDR2` `.bin` Ayıklama:** Yerel `8998` portu başka bir uygulama tarafından tutuluyorsa otomatik boş yerel porta geçer; hem bilgisayarınızda hem modemde `SHA-256` doğrular; donanım `bdata` yazımından önce ham `/dev/mtd18` yedeğini `SHA-256` doğrulamasıyla `Yedekler/` klasörüne indirir.
 - **0-Saniye `DOCKER-USER` + PPPoE + IPv6 Güvenli WAN Kalkanı & Flash Ömrü Koruması:** Eski 1 dakikalık `ssh_patch.sh` cron'u kaldırıldı (açılışta 1 kez çalışan `/etc/rc.local` kalıcılığı); `DOCKER-USER` zinciri `dockerd`'den önce boot anında oluşturulup hem fiziksel WAN (`eth4`) hem **`pppoe-wan`** için kilitlenir; özel `AX9000_WAN6_IN`/`FWD` zincirleri ICMPv6 (NDP/RA) ve DHCPv6'yı bozmadan istenmeyen IPv6 WAN trafiğini keser ve `/etc/config/firewall` içine `family='any'` ile bağlanır; `mi_docker` yaması alt dosya temizliklerini bozmadan yalnızca kök USB silme komutunu engeller.
 - **Şeffaf `.exe` Derleme & Güvenli Reboot:** Git deposunda kapalı `.exe` veya ROM dosyası tutulmaz; Windows `.exe` doğrudan [GitHub Actions](.github/workflows/build.yml) ile derlenip `SHA256SUMS.txt` ile yayınlanır; reboot anında erken kopan SSH oturumları hataya düşmeden güvenle beklenir.
 
@@ -48,7 +48,7 @@ Başlamadan önce aşağıdaki 4 şeyin hazır olduğundan emin olun:
 1. **Windows 10 / 11 Bilgisayar ve 1 Adet Ethernet (LAN) Kablosu**
    - Wi-Fi yerine **mutlaka Ethernet kablosu** kullanın (flash sırasında bağlantı kopmaması için).
    - İşlem boyunca modemin fişini çekmeyin ve bilgisayarı kapatmayın.
-2. **Aracın Kendisi (`v2.1`)**
+2. **Aracın Kendisi (`v2.2`)**
    - **En Kolay Yol (Hazır `.exe` — Python gerekmez):** [Releases](https://github.com/Leekin2/AX9000-China-Dev/releases) sayfasından `AX9000_Cin_Dev_Gecis_Araci.exe` (ve doğrulama için `SHA256SUMS.txt`) dosyasını indirin.
    - **Alternatif (Python ile kaynak koddan):** Aşağıdaki "Adım 2 — Seçenek B" bölümüne bakın.
 3. **Resmi Xiaomi AX9000 Çin Geliştirici `1.0.140` Yazılım Dosyası** *(ikisi de kabul edilir, yalnızca BİRİ yeterlidir)*
@@ -95,13 +95,13 @@ Stok Global AX9000 modemlerde SSH fabrikasyon olarak kapalıdır. Güvenlik ve �
 
 ---
 
-#### ADIM 2 — Klasörü Hazırlayın ve `v2.1` Aracını Çalıştırın
+#### ADIM 2 — Klasörü Hazırlayın ve `v2.2` Aracını Çalıştırın
 
 Bilgisayarınızda örneğin **`C:\AX9000`** adında temiz bir klasör açın ve iki dosyayı yan yana koyun:
 
 ```text
 C:\AX9000\
- ├── AX9000_Cin_Dev_Gecis_Araci.exe        <-- GitHub Releases'tan indirdiğiniz v2.1 araç
+ ├── AX9000_Cin_Dev_Gecis_Araci.exe        <-- GitHub Releases'tan indirdiğiniz v2.2 araç
  └── miwifi_ra70_all_develop_1.0.140.bin   <-- VEYA bunun yerine root_1.0.140.ubi
 ```
 
@@ -146,7 +146,7 @@ Ana menü açıldığında:
    - `atf=1`, `boot_wait=on`, `ssh_en=1`, `telnet_en=0` yazar ve modemi yeniden başlatır.
 8. **1–3 dakika bekleyin** (ön LED turuncu yanar, sonra **sabit maviye** döner). Araç ekranda **`[+] BASARILI! Modem Cin Gelistirici 1.0.140 Dev ile acildi!`** ve **`SSH (22): ACIK`** yazdığını gösterecektir.
 9. **ŞİMDİ TARAYICIDAN İLK KURULUMU YAPIN (Çok Önemli!):**
-   - Chrome veya Edge açıp **`http://192.168.31.1`** adresine girin.
+   - Chrome veya Edge'de **gizli sekme** açıp doğrudan **`http://192.168.31.1`** adresine girin *(eski `/cgi-bin/luci/web` sekmesi şifre sorarsa stok temiz ilk şifre küçük harfle **`admin`**'dir — kesinlikle modeme Reset tuşuyla sıfırlama atmayın!)*.
    - Arayüz Çince açılacaktır → sayfanın boş bir yerine **sağ tıklayıp "Türkçe diline çevir"** seçin.
    - Yeni Wi-Fi adınızı, Wi-Fi şifrenizi ve **yeni Web Yönetim Şifrenizi** belirleyip kurulumu bitirin (~30 saniye).
 
@@ -219,11 +219,11 @@ Bu adım modeminizi yazılım + donanım olarak **%100 Saf Çin (CN)** hâline g
 
 ---
 
-### 5. Eski `v1.0` / `v2.0` Kullanıcıları Ne Yapmalı?
+### 5. Eski `v1.0` / `v2.0` / `v2.1` Kullanıcıları Ne Yapmalı?
 
 Daha önce Çin `1.0.140` sürümüne zaten geçmişseniz **`[1]` adımını tekrar çalıştırmanıza GEREK YOKTUR!**
-Yalnızca yeni **`v2.1`** aracını çalıştırıp sırayla:
-1. **`[2]`** *(güçlü SSH şifresi + şifresiz Telnet kapatma + eski 1 dakikalık cron temizliği)*,
+Yalnızca yeni **`v2.2`** aracını çalıştırıp sırayla:
+1. **`[2]`** *(v1.0/v2.0 kullanıcıları: güçlü SSH şifresi + şifresiz Telnet kapatma + eski 1 dakikalık cron temizliği)*,
 2. **`[4]`** *(0-saniye `DOCKER-USER` + `pppoe-wan` + ICMPv6/DHCPv6 güvenli IPv6 WAN kalkanı + güncel `mi_docker` yaması)*,
 3. **`[5]`** *(son kontrol)* adımlarını 1 kez uygulamanız yeterlidir.
 
@@ -291,9 +291,9 @@ Yalnızca yeni **`v2.1`** aracını çalıştırıp sırayla:
 
 ### 1. What Does This Tool Do? (Global vs. China Developer `1.0.140`)
 
-Global / EU AX9000 routers ship with heavily capped Wi-Fi transmit power, no built-in Docker, and locked SSH. Moving to China Developer **`1.0.140 Dev`** with `v2.1` unlocks the router's full Qualcomm hardware capabilities safely:
+Global / EU AX9000 routers ship with heavily capped Wi-Fi transmit power, no built-in Docker, and locked SSH. Moving to China Developer **`1.0.140 Dev`** with `v2.2` unlocks the router's full Qualcomm hardware capabilities safely:
 
-| Feature | Stock Global / EU Firmware (`3.0.40_INT`) | China Developer (`1.0.140 Dev` + `v2.1`) |
+| Feature | Stock Global / EU Firmware (`3.0.40_INT`) | China Developer (`1.0.140 Dev` + `v2.2`) |
 | :--- | :--- | :--- |
 | **Wi-Fi TX Power** | Capped by EU / ETSI limits (~20–23 dBm) | Full hardware power up to **30 dBm (1000 mW)** (`CountryCode=CN`) |
 | **5.2 GHz (5G Game, Ch 36–64)** | Restricted channels / power | Full **160 MHz** channel width (**4804 Mbps**) |
@@ -305,13 +305,13 @@ Global / EU AX9000 routers ship with heavily capped Wi-Fi transmit power, no bui
 
 ---
 
-### 2. What's New & Fixed in `v2.1` (Compared to `v2.0`)
+### 2. What's New & Fixed in `v2.2` (Compared to `v2.0` / `v2.1`)
 
-Audited directly against live **AX9000 (`RA70`)** hardware and stock `1.0.140` preinit/firewall scripts:
+Audited against live **AX9000 (`RA70`)** hardware and **independently verified on a brand-new stock Global AX9000 by a community tester** with zero brick and zero lockout:
 - **Encrypted SSH Compatible with AX9000 Dropbear `v2017.75`:** Uses encrypted SSH instead of plaintext Telnet; pins `paramiko>=3.4.0,<4.0.0` because AX9000's built-in Dropbear only supports `ssh-rsa` (removed in Paramiko 4+/5+).
-- **Zero-Lockout, Zero `cfg_bak` Overwrite & Spotless `/data/etc` Preparation:** Mounts the freshly flashed `1.0.140` `ubi_rootfs` read-only via `ubiblock` to build a clean CN `/data/etc` + `/data/ini`, writes `INITTED='NO'` + `PRIVACY='1'` into `/data/etc/config/xiaoqiang` (`>=3` lines so `90_mount_bind_etc` never overwrites clean configs from old Global `mtd23/cfg_bak`), clears `flag_init_root_pwd`, archives your old Global config to `/data/etc_bak`, patches Dropbear's `CHANNEL='release'` gate, and **preserves your existing root SSH password**. On first boot into `1.0.140`, **Telnet is OFF and encrypted SSH is already ON**.
-- **Real Hardware NAND Read-Back (`ubinfo -a`):** Verifies both `kernel` and `ubi_rootfs` volumes via `ubiattach` + `ubinfo -a /dev/ubi2` before switching the active boot slot.
-- **Double-Sided `SHA-256`, `HDR1`/`HDR2` `.bin` Extraction & PC Raw `bdata` Backup:** Verifies firmware `SHA-256` on both your PC and the router; downloads a `SHA-256`-verified raw `/dev/mtd18` (`bdata`) binary backup to `Yedekler/` on your PC before touching hardware `bdata`.
+- **Zero-Lockout, Zero `cfg_bak` Overwrite & Clean First-Boot Setup Wizard (`v2.2`):** Mounts the freshly flashed `1.0.140` `ubi_rootfs` read-only via `ubiblock` to build a clean CN `/data/etc` + `/data/ini`, keeps `xiaoqiang` at `>=3` lines without setting `INITTED` (so `90_mount_bind_etc` never overwrites clean configs from old Global `mtd23/cfg_bak` AND `XQSysUtil.getInitInfo()` stays `false` for a **fresh out-of-box Chinese setup wizard**), clears `flag_init_root_pwd`, archives your old Global config to `/data/etc_bak`, patches Dropbear's `CHANNEL='release'` gate, and **preserves your existing root SSH password**. On first boot into `1.0.140`, **Telnet is OFF and encrypted SSH is already ON**.
+- **Real Hardware NAND Read-Back (`ubinfo -a` + `ubidetach -d 2`):** Clears any stale `ubi2` handle and verifies both `kernel` and `ubi_rootfs` volumes via `ubiattach` + `ubinfo -a /dev/ubi2` before switching the active boot slot.
+- **Auto Fallback LAN Port, Double-Sided `SHA-256` & `HDR1`/`HDR2` `.bin` Extraction:** Automatically falls back to a free local port if `8998` is already in use; verifies firmware `SHA-256` on both your PC and the router; downloads a `SHA-256`-verified raw `/dev/mtd18` (`bdata`) binary backup to `Yedekler/` on your PC before touching hardware `bdata`.
 - **Zero-Window `DOCKER-USER` + PPPoE + IPv6-Safe WAN Shield & Zero Flash-Wear Cron:** Removes the legacy 1-minute `ssh_patch.sh` cron (boot-only `/etc/rc.local`); pre-creates `DOCKER-USER` at firewall boot before `dockerd` starts for both physical WAN (`eth4`) and **`pppoe-wan`**; uses dedicated `AX9000_WAN6_IN`/`FWD` chains that drop unsolicited IPv6 WAN traffic while keeping ICMPv6 (NDP/RA) and DHCPv6 intact; registers `/etc/firewall.user` with `family='any'`; patches only exact root `rm -rf $MI_DOCKER_PATH` lines without breaking sub-path cleanups.
 - **Transparent `.exe` Builds & Safe Reboot Handling:** No opaque `.exe` or copyrighted ROMs in Git; Windows `.exe` is built publicly by [GitHub Actions](.github/workflows/build.yml) with `SHA256SUMS.txt`, and abrupt Dropbear disconnect on reboot is handled gracefully.
 
@@ -324,7 +324,7 @@ Make sure you have these 4 things ready:
 1. **A Windows 10 / 11 PC and 1 Ethernet (LAN) Cable**
    - Always use an **Ethernet cable** (not Wi-Fi) so the connection cannot drop mid-flash.
    - Never unplug the router or turn off your PC during flashing or reboots.
-2. **This Tool (`v2.1`)**
+2. **This Tool (`v2.2`)**
    - **Easiest (Ready-to-Run `.exe` — No Python needed):** Download `AX9000_Cin_Dev_Gecis_Araci.exe` (and `SHA256SUMS.txt`) from [Releases](https://github.com/Leekin2/AX9000-China-Dev/releases).
    - **Alternative (Python source):** See Step 2 — Option B below.
 3. **Official Xiaomi AX9000 China Developer `1.0.140` Firmware** *(you only need ONE of these two)*:
@@ -371,13 +371,13 @@ Stock Global AX9000 ships with SSH locked. For security and transparency, this t
 
 ---
 
-#### STEP 2 — Prepare Your Folder & Launch `v2.1`
+#### STEP 2 — Prepare Your Folder & Launch `v2.2`
 
 Create a clean folder such as **`C:\AX9000`** and place both files side by side:
 
 ```text
 C:\AX9000\
- ├── AX9000_Cin_Dev_Gecis_Araci.exe        <-- v2.1 tool from GitHub Releases
+ ├── AX9000_Cin_Dev_Gecis_Araci.exe        <-- v2.2 tool from GitHub Releases
  └── miwifi_ra70_all_develop_1.0.140.bin   <-- OR root_1.0.140.ubi instead
 ```
 
@@ -419,7 +419,7 @@ C:\AX9000\
    - Writes `atf=1`, `boot_wait=on`, `ssh_en=1`, `telnet_en=0` and reboots the router.
 8. **Wait 1–3 minutes** until the front LED turns **steady blue**. The console will confirm `1.0.140` via official `init_info` and `SSH (22): ACIK` (OPEN).
 9. **NOW COMPLETE FIRST-TIME WEB SETUP (Important!):**
-   - Open Chrome or Edge → go to **`http://192.168.31.1`**.
+   - Open an **incognito/private window** in Chrome or Edge → go directly to **`http://192.168.31.1`** *(if a stale `/cgi-bin/luci/web` tab asks for a login password, the clean stock default is lowercase **`admin`** — do NOT press the hardware Reset button!)*.
    - The UI is in Chinese → **right-click anywhere → Translate to English**.
    - Set your Wi-Fi name, Wi-Fi password, and **new Web Admin Password** (~30 seconds).
 
@@ -475,10 +475,10 @@ This converts your router into a true 100% Pure CN unit, unlocks 30 dBm (1000 mW
 
 ---
 
-### 5. Upgrading from Old `v1.0` / `v2.0`?
+### 5. Upgrading from Old `v1.0` / `v2.0` / `v2.1`?
 
 If you already migrated to China `1.0.140`, **do NOT re-run `[1]`**.
-Simply launch `v2.1` and run **`[2]`** *(strong SSH password + disable Telnet + clean old 1-min cron)*, **`[4]`** *(zero-window `DOCKER-USER` + `pppoe-wan` + IPv6-safe WAN shield + exact `mi_docker` patch)*, and **`[5]`** *(audit)*.
+Simply launch `v2.2` and run **`[2]`** *(for `v1.0`/`v2.0` users: strong SSH password + disable Telnet + clean old 1-min cron)*, **`[4]`** *(zero-window `DOCKER-USER` + `pppoe-wan` + IPv6-safe WAN shield + exact `mi_docker` patch)*, and **`[5]`** *(audit)*.
 
 ---
 

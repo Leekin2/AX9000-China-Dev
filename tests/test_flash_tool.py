@@ -10,7 +10,7 @@ import urllib.request
 import ax9000_flash_tool as tool
 
 
-class TestAx9000FlashToolV21(unittest.TestCase):
+class TestAx9000FlashToolV22(unittest.TestCase):
     def test_validate_ipv4(self):
         self.assertTrue(tool.validate_ipv4("192.168.31.1"))
         self.assertTrue(tool.validate_ipv4("10.0.0.1"))
@@ -62,8 +62,10 @@ class TestAx9000FlashToolV21(unittest.TestCase):
         cmd = tool.build_prepare_clean_etc_cmd(rootfs_vol_id=1, active_slot=0, target_slot=1)
         self.assertIn("ubiblock --create", cmd)
         self.assertIn("mount -t squashfs -o ro", cmd)
-        self.assertIn("option INITTED 'NO'", cmd)
+        self.assertIn("sed -i '/option INITTED/d' /data/etc_new/config/xiaoqiang", cmd)
+        self.assertNotIn("option INITTED 'NO'", cmd)
         self.assertIn("option PRIVACY '1'", cmd)
+        self.assertIn("# clean-cn-1.0.140", cmd)
         self.assertIn("/data/etc_new/config/xiaoqiang", cmd)
         self.assertIn('/data/etc_new/init.d/dropbear', cmd)
         self.assertIn('= "XXXXXX"', cmd)
@@ -192,6 +194,31 @@ class TestAx9000FlashToolV21(unittest.TestCase):
             finally:
                 srv.stop()
 
+    def test_single_file_server_falls_back_when_port_busy(self):
+        import socket as _socket
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "root_1.0.140.ubi")
+            with open(p, "wb") as f:
+                f.write(b"BUSY_PORT_FALLBACK_TEST")
+
+            blocker = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+            blocker.bind(("127.0.0.1", 0))
+            blocker.listen(1)
+            busy_port = blocker.getsockname()[1]
+            try:
+                srv = tool.SingleFileServer(p, bind_ip="127.0.0.1", port=busy_port)
+                srv.start()
+                try:
+                    self.assertNotEqual(srv.port, busy_port)
+                    self.assertGreater(srv.port, 0)
+                    with urllib.request.urlopen(f"http://127.0.0.1:{srv.port}/root_1.0.140.ubi", timeout=3) as resp:
+                        self.assertEqual(resp.status, 200)
+                        self.assertEqual(resp.read(), b"BUSY_PORT_FALLBACK_TEST")
+                finally:
+                    srv.stop()
+            finally:
+                blocker.close()
+
     def test_download_router_file_verified_success_and_mismatch(self):
         raw = b"BDATA_BINARY_CONTENT_TEST" * 16
         good_sha = hashlib.sha256(raw).hexdigest()
@@ -243,6 +270,7 @@ class TestAx9000FlashToolV21(unittest.TestCase):
         self.assertNotIn("nvram set flag_format_overlay=1", src)
         self.assertIn("nvram set flag_format_overlay=0", src)
         self.assertIn("nvram unset flag_init_root_pwd", src)
+        self.assertIn("ubidetach -d 2", src)
         self.assertIn("ubinfo -a /dev/ubi2", src)
         self.assertIn("api/xqsystem/init_info", src)
 

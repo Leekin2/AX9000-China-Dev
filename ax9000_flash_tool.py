@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Xiaomi AX9000 (RA70) Global -> China Developer 1.0.140 Gecis ve Guvenlik Araci (v2.1)
+Xiaomi AX9000 (RA70) Global -> China Developer 1.0.140 Gecis ve Guvenlik Araci (v2.2)
 - Bootloader-guvenli (SBL1 / APPSBL / CDT / MIBIB / TZ bolumlerine dokunmaz)
 - Cift Yuva (Dual-Boot) izolasyonu + ubinfo -a donanim NAND geri okuma dogrulamasi
 - Flash sonrasi SSH kilitlenmesini, mtd23 (cfg_bak) eski Global geri yuklemesini ve
@@ -42,7 +42,7 @@ if sys.platform == "win32":
         pass
     os.system("")
 
-VERSION = "2.1"
+VERSION = "2.2"
 EXPECTED_UBI_SHA256 = "3fcb6f0c45c5a9fae4fc5ce3f9562a4d608c7b83d6d4ce05bbcfb9009d5ef81c"
 EXPECTED_UBI_SIZE = 44040192
 
@@ -451,7 +451,13 @@ class SingleFileServer:
             def log_message(self_inner, fmt, *args):
                 pass
 
-        self.httpd = ReusableTCPServer((self.bind_ip, self.port), Handler)
+        try:
+            self.httpd = ReusableTCPServer((self.bind_ip, self.port), Handler)
+        except OSError:
+            if self.port == 0:
+                raise
+            # 8998 baska bir program tarafindan tutuluyorsa isletim sisteminden bos port al
+            self.httpd = ReusableTCPServer((self.bind_ip, 0), Handler)
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
@@ -634,13 +640,18 @@ def build_prepare_clean_etc_cmd(rootfs_vol_id, active_slot, target_slot):
         "if [ -d \"$MNT/ini\" ]; then cp -a \"$MNT/ini\" /data/ini_new; fi\n"
         # 1.0.140 /rom/etc/config/xiaoqiang sadece 2 satirdir; 90_mount_bind_etc icindeki
         # do_data_mount_fail_recover() <3 satir gorurse mtd23 (cfg_bak) icindeki eski Global
-        # /etc/config/* dosyalarini geri yukler! INITTED='NO' + PRIVACY='1' ile >=3 satir garanti edilir.
+        # /etc/config/* dosyalarini geri yukler!
+        # ONEMLI: XQSysUtil.getInitInfo() 'INITTED' anahtari var oldugu an (degeri 'NO' olsa bile!)
+        # true doner ve sifirdan ilk kurulum sihirbazini atlar. Bu yuzden INITTED yazilmaz/silinir,
+        # PRIVACY='1' + yorum satiri ile >=3 satir garanti edilerek hem cfg_bak engellenir hem
+        # tarayicida tertemiz sifirdan ilk kurulum sihirbazi (getInitInfo=false) acilir!
         "mkdir -p /data/etc_new/config\n"
         "if [ -f /data/etc_new/config/xiaoqiang ]; then\n"
-        "  grep -q \"option INITTED\" /data/etc_new/config/xiaoqiang || printf \"\\toption INITTED 'NO'\\n\" >> /data/etc_new/config/xiaoqiang\n"
+        "  sed -i '/option INITTED/d' /data/etc_new/config/xiaoqiang\n"
         "  grep -q \"option PRIVACY\" /data/etc_new/config/xiaoqiang || printf \"\\toption PRIVACY '1'\\n\" >> /data/etc_new/config/xiaoqiang\n"
+        "  grep -q \"# clean-cn-1.0.140\" /data/etc_new/config/xiaoqiang || printf \"\\t# clean-cn-1.0.140\\n\" >> /data/etc_new/config/xiaoqiang\n"
         "else\n"
-        "  printf \"config core 'common'\\n\\toption INITTED 'NO'\\n\\toption PRIVACY '1'\\n\" > /data/etc_new/config/xiaoqiang\n"
+        "  printf \"config core 'common'\\n\\toption wan_port_type '2.5G'\\n\\toption PRIVACY '1'\\n\\t# clean-cn-1.0.140\\n\" > /data/etc_new/config/xiaoqiang\n"
         "fi\n"
         # 1.0.140 CHANNEL='release' dropbear kilidini kaldir
         "sed -i 's/= \"release\"/= \"XXXXXX\"/g' /data/etc_new/init.d/dropbear\n"
@@ -906,7 +917,7 @@ def do_flash_process(ip, root_pass):
 
             if dl_rc != 0:
                 print(c_red(f"[HATA] Imaj modeme indirilemedi (kod: {dl_rc})."))
-                print(c_yellow("  Ipucu: Windows Guvenlik Duvari gecici 8998 portunu engelliyor olabilir."))
+                print(c_yellow(f"  Ipucu: Windows Guvenlik Duvari gecici {server.port} portunu engelliyor olabilir."))
                 if dl_out.strip():
                     print(c_red(f"  Detay: {dl_out.strip()[-200:]}"))
                 ssh.exec_cmd("rm -f /tmp/root_1.0.140.ubi", timeout=5)
@@ -933,7 +944,7 @@ def do_flash_process(ip, root_pass):
 
             mtd_num = target_mtd.replace("mtd", "")
             print(c_cyan(f"[-] {target_mtd} NAND geri okuma dogrulamasi (ubiattach + ubinfo -a)..."))
-            ssh.exec_cmd(f"ubidetach -m {mtd_num} 2>/dev/null || true", timeout=5)
+            ssh.exec_cmd(f"ubidetach -d 2 2>/dev/null || true; ubidetach -m {mtd_num} 2>/dev/null || true", timeout=5)
             attach_res, attach_rc = ssh.exec_cmd(f"ubiattach -m {mtd_num} -d 2 2>&1", timeout=15)
             ubinfo_res, _ = ssh.exec_cmd("ubinfo -a /dev/ubi2 2>&1", timeout=10)
 
@@ -1015,7 +1026,8 @@ def do_flash_process(ip, root_pass):
             print(c_bold(c_green("\n[+] BASARILI! Modem Cin Gelistirici 1.0.140 Dev ile acildi!")))
             print(c_green(f"    Aktif Surum : {verified_rom} | Web Panel: http://{ip}"))
             print(f"    SSH (22)    : {c_green('ACIK (Mevcut root sifrenizle hazir)') if ssh_ready else c_yellow('HENUZ ACILMADI - 20 sn bekleyip [5] ile kontrol edin')}")
-            print(c_yellow("    Sonraki adim: Ilk Wi-Fi kurulumunu yapin, ardindan sirasiyla [2], [3] ve [4] adimlarini calistirin."))
+            print(c_yellow(f"    Ilk Kurulum : Tarayicida http://{ip} acin (sifirdan kurulum sihirbazi acilir; eski sekme sifre sorarsa gizli sekme acin veya 'admin' girin)."))
+            print(c_yellow("    Sonraki adim: Ilk Wi-Fi kurulumunu yapip RESET ATMAdan sirasiyla [2], [3], [4] ve [5] adimlarini calistirin."))
         elif reboot_success:
             print(c_red(f"\n[UYARI] Modem farkli bir surumle acildi: {verified_rom} (Beklenen: 1.0.140)"))
         else:
