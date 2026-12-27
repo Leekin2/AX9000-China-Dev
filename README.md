@@ -4,6 +4,9 @@
 
 > **[Türkçe (TR) — Sıfırdan A'dan Z'ye Kurulum Rehberi](#türkçe)** | **[English (EN) — Zero-to-Hero Step-by-Step Guide](#english)**
 
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Leekin2)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/leekin)
+
 ---
 
 <a name="türkçe"></a>
@@ -282,6 +285,14 @@ Yalnızca yeni **`v2.2`** aracını çalıştırıp sırayla:
 - **Lisans:** [MIT Lisansı](LICENSE) altında açık kaynaklıdır. Kullanımdan doğabilecek tüm sorumluluk kullanıcıya aittir.
 
 ---
+
+### 9. Destek Ol
+
+Bu araç ücretsizdir. İşinize yaradıysa bana destek olabilirsiniz, tamamen isteğe bağlıdır.
+
+<a href="https://github.com/sponsors/Leekin2"><img src="https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" height="36"></a> <a href="https://buymeacoffee.com/leekin"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="36"></a>
+
+---
 ---
 
 <a name="english"></a>
@@ -528,6 +539,14 @@ Simply launch `v2.2` and run **`[2]`** *(for `v1.0`/`v2.0` users: strong SSH pas
 - **Zero External Telemetry / No Admin Needed:** Communicates strictly with your local router over LAN.
 - **RF Compliance Notice:** `CountryCode=CN` and `30 dBm (1000 mW)` exceed ETSI/EU/Turkey legal EIRP limits. You are solely responsible for complying with local wireless regulations.
 - **License:** Open-source under the [MIT License](LICENSE). Use at your own risk.
+
+---
+
+### 9. Support
+
+This tool is free. If it helps you, you can support me. It is entirely optional.
+
+<a href="https://github.com/sponsors/Leekin2"><img src="https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" height="36"></a> <a href="https://buymeacoffee.com/leekin"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="36"></a>
 
 ---
 **Anahtar Kelimeler / Keywords:** `Xiaomi AX9000 Global to China ROM`, `Xiaomi AX9000 Globalden Çin ROMuna Geçiş`, `RA70 China Developer 1.0.140`, `AX9000 Sıfırdan Kurulum`, `AX9000 Xiaomi Home Fix`, `AX9000 BData EU to CN`, `AX9000 Qualcomm Secure Boot atf=1`, `AX9000 Docker Wipe Fix`, `AX9000 1000mW 30dBm`, `AX9000 SSH Unlock`, `xmir-patcher`
